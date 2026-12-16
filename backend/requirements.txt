@@ -1,0 +1,11 @@
+
+fastapi
+uvicorn[standard]
+pydantic
+sqlalchemy
+pytest
+httpx
+mcp>=1.28,<2
+numpy>=2.0
+sentence-transformers>=2.0
+faiss-cpu>=1.7
