@@ -1,0 +1,11 @@
+{
+  "item_name": "Rice",
+  "required_quantity": 2.0,
+  "required_unit": "kg",
+  "pantry_quantity": 0.5,
+  "remaining_quantity": 1.5,
+  "packs_needed": 2,
+  "purchase_quantity": 2.0,
+  "excess_quantity": 0.5,
+  "purchase_unit": "kg"
+}
