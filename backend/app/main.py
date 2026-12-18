@@ -1,6 +1,220 @@
 """FastAPI application entry point for QuickCart AI."""
+import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+
+logger = logging.getLogger(__name__)
+
+# Basket optimization request schema (shared Pydantic model). Imported at
+# module level so FastAPI can resolve it as the endpoint annotation.
+from app.basket_optimization.schemas import BasketPlanRequest
+
+
+# ---------------------------------------------------------------------------
+# Ingredient-to-Product Category Compatibility Mapping
+# ---------------------------------------------------------------------------
+# Maps ingredient categories to allowed product categories for matching.
+# Prevents cross-category mismatches (e.g., vegetables → oils, water → cleaning products).
+INGREDIENT_CATEGORY_MAP: dict[str, set[str]] = {
+    # Vegetables
+    "carrots": {"vegetables"},
+    "carrot": {"vegetables"},
+    "peas": {"vegetables", "pulses"},
+    "green peas": {"vegetables", "pulses"},
+    "beans": {"vegetables", "pulses"},
+    "green beans": {"vegetables"},
+    "potatoes": {"vegetables"},
+    "potato": {"vegetables"},
+    "onions": {"vegetables"},
+    "onion": {"vegetables"},
+    "tomatoes": {"vegetables"},
+    "tomato": {"vegetables"},
+    "ginger": {"vegetables", "spices"},
+    "garlic": {"vegetables", "spices"},
+    "green chilies": {"vegetables", "spices"},
+    "green chili": {"vegetables", "spices"},
+    "chilies": {"vegetables", "spices"},
+    "chili": {"vegetables", "spices"},
+    "mint": {"vegetables", "herbs"},
+    "coriander": {"vegetables", "herbs", "spices"},
+    "fresh coriander": {"vegetables", "herbs"},
+    "coriander leaves": {"vegetables", "herbs"},
+    "curry leaves": {"vegetables", "herbs"},
+    "spinach": {"vegetables"},
+    "cauliflower": {"vegetables"},
+    "cabbage": {"vegetables"},
+    "bell pepper": {"vegetables"},
+    "capsicum": {"vegetables"},
+
+    # Grains & Rice
+    "basmati rice": {"grains"},
+    "rice": {"grains"},
+    "idli rice": {"grains"},
+    "sona masuri": {"grains"},
+    "sona masoori": {"grains"},
+    "wheat flour": {"grains"},
+    "atta": {"grains"},
+    "maida": {"grains"},
+    "poha": {"grains"},
+    "dalia": {"grains"},
+    "rava": {"grains"},
+    "semolina": {"grains"},
+
+    # Pulses & Dals
+    "toor dal": {"pulses"},
+    "pigeon pea": {"pulses"},
+    "moong dal": {"pulses"},
+    "masoor dal": {"pulses"},
+    "chana dal": {"pulses"},
+    "urad dal": {"pulses"},
+    "rajma": {"pulses"},
+    "kabuli chana": {"pulses"},
+    "chickpeas": {"pulses"},
+    "besan": {"pulses"},
+    "gram flour": {"pulses"},
+
+    # Dairy
+    "paneer": {"dairy"},
+    "milk": {"dairy"},
+    "yogurt": {"dairy"},
+    "curd": {"dairy"},
+    "cream": {"dairy"},
+    "fresh cream": {"dairy"},
+    "butter": {"dairy"},
+    "ghee": {"dairy"},
+    "cheese": {"dairy"},
+    "buttermilk": {"dairy"},
+
+    # Oils & Fats
+    "ghee or oil": {"oils", "dairy"},
+    "oil": {"oils"},
+    "cooking oil": {"oils"},
+    "mustard oil": {"oils"},
+    "groundnut oil": {"oils"},
+    "sunflower oil": {"oils"},
+    "coconut oil": {"oils"},
+
+    # Spices
+    "salt": {"essentials", "spices"},
+    "turmeric": {"spices"},
+    "turmeric powder": {"spices"},
+    "red chili powder": {"spices"},
+    "chili powder": {"spices"},
+    "coriander powder": {"spices"},
+    "cumin seeds": {"spices"},
+    "cumin": {"spices"},
+    "mustard seeds": {"spices"},
+    "garam masala": {"spices"},
+    "biriyani masala": {"spices"},
+    "asafoetida": {"spices"},
+    "hing": {"spices"},
+    "fenugreek seeds": {"spices"},
+    "bay leaves": {"spices"},
+    "cinnamon": {"spices"},
+    "cardamom": {"spices"},
+    "cloves": {"spices"},
+    "black pepper": {"spices"},
+    "pepper": {"spices"},
+    "saffron": {"spices"},
+    "kasuri methi": {"spices"},
+
+    # Protein
+    "chicken": {"meat"},
+    "chicken pieces": {"meat"},
+    "mutton": {"meat"},
+    "fish": {"meat"},
+    "eggs": {"protein", "dairy"},
+
+    # Nuts
+    "cashews": {"nuts", "dry fruits"},
+    "cashew": {"nuts", "dry fruits"},
+
+    # Beverages
+    "water": {"beverages"},
+    "drinking water": {"beverages"},
+
+    # Bakery
+    "bread": {"bakery"},
+    "pav": {"bakery"},
+    "buns": {"bakery"},
+
+    # Fruits
+    "lemon": {"fruits"},
+    "lime": {"fruits"},
+    "coconut": {"fruits"},
+    "tamarind": {"fruits", "condiments"},
+
+    # Other
+    "sugar": {"essentials"},
+    "jaggery": {"essentials"},
+    "vinegar": {"condiments", "essentials"},
+    "baking soda": {"essentials"},
+    "amchur": {"spices"},
+    "dry mango powder": {"spices"},
+    "rice flour": {"grains"},
+    "tea bag": {"beverages"},
+    "drumsticks": {"vegetables"},
+    "sambar powder": {"spices"},
+    "dried red chilies": {"spices"},
+    "red chilies": {"spices"},
+    "rasam powder": {"spices"},
+    "poppy seeds": {"spices"},
+    "fennel seeds": {"spices"},
+    "coconut milk": {"dairy"},
+    "ragi flour": {"grains"},
+    "finger millet": {"grains"},
+    "roasted chana dal": {"pulses"},
+}
+
+
+def _normalize_ingredient_name(name: str) -> str:
+    """Normalize ingredient name for category lookup."""
+    return name.lower().strip()
+
+
+def _get_allowed_categories(ingredient_name: str) -> set[str]:
+    """Get allowed product categories for an ingredient."""
+    normalized = _normalize_ingredient_name(ingredient_name)
+
+    # Direct match
+    if normalized in INGREDIENT_CATEGORY_MAP:
+        return INGREDIENT_CATEGORY_MAP[normalized]
+
+    # Partial match - check if any key is contained in the ingredient name
+    for key, categories in INGREDIENT_CATEGORY_MAP.items():
+        if key in normalized or normalized in key:
+            return categories
+
+    # Default: allow all categories if no specific mapping (fallback)
+    return set()
+
+
+def _filter_compatible_matches(ingredient_name: str, matches: list[dict]) -> list[dict]:
+    """Filter matches to only include products from compatible categories.
+
+    Args:
+        ingredient_name: The ingredient being matched
+        matches: List of match dicts from semantic search
+
+    Returns:
+        Filtered list of compatible matches
+    """
+    allowed_categories = _get_allowed_categories(ingredient_name)
+
+    # If no specific categories mapped, allow all (backward compatibility)
+    if not allowed_categories:
+        return matches
+
+    filtered = []
+    for match in matches:
+        product_category = (match["product"].get("category") or "").lower()
+        if product_category in allowed_categories:
+            filtered.append(match)
+
+    return filtered
+
+
+# ---------------------------------------------------------------------------
 
 
 def create_app() -> FastAPI:
@@ -134,32 +348,10 @@ def create_app() -> FastAPI:
                     detail=result.get("error", "Failed to parse recipe request"),
                 )
 
-            try:
-                from app.product_intelligence.sample_catalogue import load_sample_catalogue
-                from app.product_intelligence.semantic_search import get_shared_semantic_search
-
-                semantic = get_shared_semantic_search(load_sample_catalogue())
-                matched_by_ingredient = {}
-                for ingredient in result.get("ingredients", []):
-                    name = str(ingredient.get("name") or "").strip()
-                    if not name:
-                        continue
-                    matches = semantic.search(name, top_k=3)
-                    matched_by_ingredient[name] = [
-                        {
-                            "id": match["product"].get("id"),
-                            "name": match["product"].get("name"),
-                            "brand": match["product"].get("brand"),
-                            "category": match["product"].get("category"),
-                            "ranking_score": match["ranking_score"],
-                            "similarity": match["similarity"],
-                            "match_explanation": match["match_explanation"],
-                            "source": "sample",
-                        }
-                        for match in matches
-                    ]
-                result["matched_products"] = matched_by_ingredient
-            except Exception:
+            # matched_products and per-ingredient matching_status are already
+            # computed consistently by recipe_service.plan_recipe / plan_recipe_with_servings
+            # using the shared ingredient-identity and matching module.
+            if "matched_products" not in result or result["matched_products"] is None:
                 result["matched_products"] = {}
 
             return result
@@ -171,6 +363,72 @@ def create_app() -> FastAPI:
                 status_code=500,
                 detail=f"Recipe planning failed: {str(exc)}",
             )
+
+    @app.get(
+        "/api/v1/recipes/",
+        tags=["recipe-intelligence"],
+        summary="List all available recipes for recipe selection",
+    )
+    async def list_recipes_endpoint():
+        """Return the curated recipe catalogue (id, name, default servings, metadata).
+
+        Read-only; does not modify recipe data or any calculations.
+        """
+        from app.recipe_intelligence.recipe_database import list_recipes
+
+        recipes = [
+            {
+                "id": recipe.get("recipe_id", ""),
+                "name": recipe.get("recipe_name") or recipe.get("name", ""),
+                "default_servings": recipe.get("original_servings") or recipe.get("default_servings") or 2,
+                "region": recipe.get("region", ""),
+                "meal_category": recipe.get("meal_category", ""),
+                "cuisine": recipe.get("cuisine", ""),
+                "difficulty": recipe.get("difficulty", ""),
+                "cooking_time": recipe.get("cooking_time"),
+                "dietary_type": recipe.get("dietary_type") or [],
+            }
+            for recipe in list_recipes()
+        ]
+        return {"recipes": recipes, "total": len(recipes)}
+
+    # --- Basket Optimization (Phase 1 Step 5) ---
+
+    @app.post(
+        "/api/v1/basket/plan",
+        tags=["basket-optimization"],
+        summary="Build an optimized shopping basket from one or more recipes",
+    )
+    async def plan_basket_endpoint(request: "BasketPlanRequest"):
+        """Build an optimized basket from single or multiple recipe plans.
+
+        Accepts a JSON payload with:
+        - recipes: list of {query, servings?} (empty list yields an empty basket)
+        - include_optional: include optional recipe ingredients (default true)
+        - enable_substitutions: compute reviewable substitute suggestions for
+          unmatched ingredients (default false; never applied automatically)
+
+        Returns consolidated requirements, priced line items, unmatched
+        ingredients for review, and an estimated total. Costs are estimated
+        catalogue prices (not live retailer prices); availability is
+        sample-catalogue data (not real-time). Money is serialized as 2-decimal
+        strings; all internal arithmetic uses Decimal.
+        """
+        from fastapi import HTTPException
+
+        from app.basket_optimization.engine import optimize_basket
+        from app.basket_optimization.schemas import BasketResponse
+
+        try:
+            payload = optimize_basket(
+                request.recipes,
+                include_optional=request.include_optional,
+                enable_substitutions=request.enable_substitutions,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+
+        return BasketResponse(**payload)
 
     # --- Products catalogue endpoint ---
 
@@ -312,6 +570,8 @@ def create_app() -> FastAPI:
                             "source": "live",
                             "similarity": item.get("similarity", 0.0),
                             "deeplink": item.get("link") or "",
+                            "spinId": item.get("spin_id") or item.get("spinId"),
+                            "skuId": item.get("sku_id") or item.get("skuId"),
                         }
                     )
 
@@ -323,6 +583,202 @@ def create_app() -> FastAPI:
             "error": results.get("error"),
             "errorKind": results.get("error_kind"),
             "execution_time": results.get("execution_time", 0.0),
+        }
+
+    # --- Unified product search endpoint with explicit mode ---
+    # Supports: mode=sample (local catalogue) or mode=live (QuickCommerceAPI)
+
+    @app.post(
+        "/api/v1/products/search",
+        tags=["v1"],
+        summary="Search products with explicit mode: sample or live",
+    )
+    async def unified_product_search(request: dict):
+        """Unified product search supporting explicit sample/live modes.
+
+        Modes:
+        - sample: Search local demo catalogue (no external API calls)
+        - live: Search actual QuickCommerceAPI providers (Blinkit, Zepto, Instamart)
+
+        Request body:
+        - query: Search query string
+        - mode: "sample" | "live" (default: "sample")
+        - top_k: Maximum results (default: 10, max: 50)
+        - platforms: Optional list of platforms for live mode ["blinkit", "zepto", "instamart"]
+
+        Response:
+        - mode: The mode used
+        - status: "success" | "empty" | "unavailable" | "authentication_error" | "timeout" | "error"
+        - query: Original search query
+        - products: Array of product objects
+        - count: Number of products returned
+        - message: Human-readable status message
+        """
+        query = str(request.get("query", "")).strip()
+        mode = str(request.get("mode", "sample")).strip().lower()
+        top_k = request.get("top_k", 10)
+        platforms = request.get("platforms")
+
+        try:
+            top_k = max(1, min(int(top_k), 50))
+        except (TypeError, ValueError):
+            top_k = 10
+
+        if not query:
+            return {
+                "mode": mode,
+                "status": "empty",
+                "query": query,
+                "products": [],
+                "count": 0,
+                "message": "Query is required",
+            }
+
+        if mode not in ("sample", "live"):
+            return {
+                "mode": mode,
+                "status": "error",
+                "query": query,
+                "products": [],
+                "count": 0,
+                "message": f"Invalid mode: {mode}. Use 'sample' or 'live'.",
+            }
+
+        if mode == "sample":
+            # Search local sample catalogue using semantic search
+            from app.product_intelligence.sample_catalogue import load_sample_catalogue
+            from app.product_intelligence.semantic_search import get_shared_semantic_search
+
+            ranked = get_shared_semantic_search(load_sample_catalogue()).search(query, top_k=top_k)
+            products = []
+            for match in ranked:
+                product = match["product"]
+                products.append(
+                    {
+                        "id": product.get("id"),
+                        "name": product.get("name"),
+                        "brand": product.get("brand") or "Unknown",
+                        "price": float(product.get("price") or 0),
+                        "availability": product.get("availability") or "in_stock",
+                        "packSize": product.get("pack_size") or "",
+                        "category": product.get("category") or "",
+                        "imageUrl": product.get("image") or "",
+                        "tags": product.get("tags") or [],
+                        "platform": "sample_catalogue",
+                        "source": "sample",
+                        "similarity": match["similarity"],
+                        "rankingScore": match["ranking_score"],
+                        "lexicalScore": match["lexical_score"],
+                        "categoryScore": match["category_score"],
+                        "matchExplanation": match["match_explanation"],
+                        "matchingMethod": match["matching_method"],
+                    }
+                )
+            return {
+                "mode": "sample",
+                "status": "success" if products else "empty",
+                "query": query,
+                "products": products,
+                "count": len(products),
+                "message": "Sample catalogue results" if products else "No sample products matched",
+            }
+
+        # mode == "live"
+        from app.integrations.quickcommerce import search_products, load_api_key
+
+        api_key = load_api_key()
+        if not api_key:
+            return {
+                "mode": "live",
+                "status": "unavailable",
+                "query": query,
+                "products": [],
+                "count": 0,
+                "message": "Live search unavailable: QUICKCOMMERCE_API_KEY not configured",
+            }
+
+        # Validate platforms if provided
+        supported_platforms = ["blinkit", "zepto", "instamart"]
+        if platforms:
+            platforms = [p for p in platforms if p in supported_platforms]
+            if not platforms:
+                platforms = supported_platforms
+        else:
+            platforms = supported_platforms
+
+        # Perform live search
+        try:
+            results = search_products(query=query, platforms=platforms)
+        except Exception as exc:
+            logger.error(f"Live search exception: {exc}")
+            return {
+                "mode": "live",
+                "status": "error",
+                "query": query,
+                "products": [],
+                "count": 0,
+                "message": f"Live search failed: {str(exc)[:200]}",
+            }
+
+        # Process results
+        if results.get("status") != "success":
+            error_kind = results.get("error_kind", "error")
+            status_map = {
+                "auth": "authentication_error",
+                "http": "error",
+                "timeout": "timeout",
+                "network": "error",
+            }
+            mapped_status = status_map.get(error_kind, "error")
+            return {
+                "mode": "live",
+                "status": mapped_status,
+                "query": results.get("query", query),
+                "products": [],
+                "count": 0,
+                "message": results.get("error") or "Live search failed",
+            }
+
+        # Transform successful results
+        products: list = []
+        for platform, platform_result in results.get("platforms", {}).items():
+            if not isinstance(platform_result, dict):
+                continue
+            for item in platform_result.get("results", [])[:10]:
+                price = item.get("price")
+                try:
+                    normalized_price = float(price or 0)
+                except (TypeError, ValueError):
+                    normalized_price = 0.0
+                name = str(item.get("name") or "").strip()
+                if not name or normalized_price <= 0:
+                    continue
+                products.append(
+                    {
+                        "id": item.get("id") or f"{platform}:{name}",
+                        "name": name,
+                        "brand": item.get("brand") or "Unknown",
+                        "price": normalized_price,
+                        "availability": item.get("availability") or "in_stock",
+                        "packSize": item.get("pack_size") or "",
+                        "imageUrl": item.get("image") or "",
+                        "tags": item.get("tags") or [],
+                        "platform": item.get("platform") or platform,
+                        "source": "live",
+                        "similarity": item.get("similarity", 0.0),
+                        "deeplink": item.get("link") or "",
+                        "spinId": item.get("spin_id") or item.get("spinId"),
+                        "skuId": item.get("sku_id") or item.get("skuId"),
+                    }
+                )
+
+        return {
+            "mode": "live",
+            "status": "success" if products else "empty",
+            "query": results.get("query", query),
+            "products": products[:top_k],
+            "count": len(products[:top_k]),
+            "message": f"Found {len(products)} live product(s)" if products else "No live products found",
         }
 
     # --- API Health endpoint ---
@@ -379,3 +835,9 @@ def create_app() -> FastAPI:
 
 # Allow running as `python -m app.main`
 app = create_app()
+
+# Include the Ask QuickCart (personal shopping assistant) router.
+# Must be done at module level so the routes are registered before first request.
+from app.personal_shopping.api import router as ask_quickcart_router
+
+app.include_router(ask_quickcart_router)

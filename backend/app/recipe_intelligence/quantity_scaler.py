@@ -20,6 +20,13 @@ from decimal import Decimal, ROUND_HALF_UP, ROUND_DOWN
 from typing import Dict, Any, List, Optional
 import re
 
+from app.recipe_intelligence.ingredient_identity import (
+    generate_ingredient_id,
+    normalize_ingredient_name,
+    normalize_unit,
+    get_ingredient_category,
+)
+
 # ---------------------------------------------------------------------------
 # Unit conversion table (compatible with grocery_understanding.UNIT_CONVERSIONS)
 # ---------------------------------------------------------------------------
@@ -280,7 +287,7 @@ def scale_recipe_ingredients(
             if ing["name"].lower() not in optional_set
         ]
 
-    for ingredient in ingredients_to_process:
+    for index, ingredient in enumerate(ingredients_to_process):
         name = ingredient["name"]
         original_qty = ingredient["quantity"]
         original_unit = ingredient["unit"]
@@ -309,7 +316,11 @@ def scale_recipe_ingredients(
 
         scaled_ingredients.append(
             {
+                "id": generate_ingredient_id(name, original_qty, original_unit, index),
                 "name": name,
+                "normalized_name": normalize_ingredient_name(name),
+                "normalized_unit": normalize_unit(original_unit),
+                "category": get_ingredient_category(name),
                 "quantity": scaled_qty_display,
                 "unit": original_unit,
                 "original_quantity": float(original_qty)

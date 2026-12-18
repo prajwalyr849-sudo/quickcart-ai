@@ -1,306 +1,372 @@
-import { useState } from "react"
-import { ArrowRight, ClipboardList, Leaf, Search, ShoppingBasket, Sparkles, WandSparkles, Clock3, Users } from "lucide-react"
+import { useEffect, useState, useCallback } from "react"
+import { ArrowRight, ClipboardList, Leaf, ShoppingBasket, Sparkles, WandSparkles, Clock3, Users, MapPin, Flame, Factory, LoaderCircle } from "lucide-react"
 import { Link, useNavigate } from "react-router-dom"
 import "./Home.css"
-import heroGrocery from "../assets/hero-grocery.png"
-import groceryCollection from "../assets/grocery-collection.png"
-import shoppingLifestyle from "../assets/shopping-lifestyle..png"
-import fruits from "../assets/categories/fruits.jpeg"
-import vegetables from "../assets/categories/vegetables.jpeg"
-import dairy from "../assets/categories/dairy.jpeg"
-import grains from "../assets/categories/grains.jpeg"
-import snacks from "../assets/categories/snacks.jpeg"
-import beverages from "../assets/categories/beverages.jpeg"
-import household from "../assets/categories/household.jpeg"
+import { Section, SectionHeader, Button, Card, CardBody, CardImage, Badge, Status, EmptyState, SourceTag, Icon } from "../components/ui"
+import aiShoppingAssistant from "../assets/ai-shopping-assistant.png"
+import tripPlanner from "../assets/trip-planner.png"
+import eventPlanner from "../assets/event-planner.png"
+import pantryManager from "../assets/pantry-manager.png"
+import listRecognition from "../assets/list-recognition.png"
 import logo from "../assets/logo.png"
-import { planRecipe, searchProductsBackend } from "../lib/api"
-import type { ApiProduct, RecipePlanResponse } from "../lib/api"
+import { fetchRecipes, type RecipePlanInput } from "../lib/basketApi"
+import { planRecipe } from "../lib/api"
+import type { RecipePlanResponse } from "../lib/api"
 import type { Product } from "../lib/types"
 import { useBasketStore } from "../store/basketStore"
-import { DEMO_PRODUCTS } from "../data/demoProducts"
 
-const categories = [
-  { name: "Fruits", image: fruits, subtitle: "Fresh & seasonal" },
-  { name: "Vegetables", image: vegetables, subtitle: "Farm fresh" },
-  { name: "Dairy", image: dairy, subtitle: "Milk, cheese & more" },
-  { name: "Grains", image: grains, subtitle: "Everyday staples" },
-  { name: "Snacks", image: snacks, subtitle: "Tasty bites" },
-  { name: "Beverages", image: beverages, subtitle: "Refresh & recharge" },
-  { name: "Household", image: household, subtitle: "Daily essentials" },
+const SUGGESTED_PROMPTS = [
+  "Plan groceries for my week",
+  "Help me cook chicken biryani",
+  "Plan groceries for my Manali trip",
+  "Prepare a birthday party shopping list",
+  "Check what I need to restock",
 ]
 
-const recipeSuggestions = ["Paneer butter masala", "Vegetable pulao", "Masala dosa"]
+const STORE_PROMPT_KEY = "qc:suggested-prompt"
 
-const recipeImages: Record<string, string> = {
-  "chicken biryani": "https://commons.wikimedia.org/wiki/Special:FilePath/Chicken_Biryani.jpg?width=1000",
-  "paneer butter masala": "https://commons.wikimedia.org/wiki/Special:FilePath/Paneer_Butter_Masala.jpg?width=1000",
-  "vegetable pulao": "https://commons.wikimedia.org/wiki/Special:FilePath/Vegetable_Pulao.jpg?width=1000",
-  "masala dosa": "https://commons.wikimedia.org/wiki/Special:FilePath/Masala_Dosa.jpg?width=1000",
+function setSuggestedPrompt(prompt: string) {
+  try { sessionStorage.setItem(STORE_PROMPT_KEY, prompt) } catch { /* noop */ }
 }
 
 export default function Home() {
   const navigate = useNavigate()
   const addItem = useBasketStore((state) => state.addItem)
-  const [quickQuery, setQuickQuery] = useState("")
-  const [quickProducts, setQuickProducts] = useState<ApiProduct[]>([])
-  const [quickLoading, setQuickLoading] = useState(false)
-  const [quickError, setQuickError] = useState<string | null>(null)
-  const [quickLive, setQuickLive] = useState(false)
-  const [recipeText, setRecipeText] = useState("")
-  const [servings, setServings] = useState(4)
-  const [recipeLoading, setRecipeLoading] = useState(false)
-  const [recipeError, setRecipeError] = useState<string | null>(null)
-  const [recipePlan, setRecipePlan] = useState<RecipePlanResponse | null>(null)
-  const [selectedIngredients, setSelectedIngredients] = useState<string[]>([])
-  const recipeImage = recipePlan
-    ? recipeImages[recipePlan.recipe.name.toLowerCase()] || groceryCollection
-    : groceryCollection
+  const [recipes, setRecipes] = useState<Array<{ id: string; name: string; default_servings: number; cooking_time?: number; dietary_type?: string[]; region?: string; meal_category?: string; cuisine?: string }>>([])
+  const [recipesLoading, setRecipesLoading] = useState(true)
+  const [recipesError, setRecipesError] = useState<string | null>(null)
+  const [convoInput, setConvoInput] = useState("")
+  const [convoLoading, setConvoLoading] = useState(false)
 
-  const runQuickSearch = async (event: React.FormEvent) => {
-    event.preventDefault()
-    const query = quickQuery.trim()
-    if (!query) {
-      setQuickError("Enter a product or ingredient.")
-      return
-    }
-    setQuickLoading(true)
-    setQuickError(null)
+  // Prefill a suggested prompt coming from the AI assistant page
+  useEffect(() => {
     try {
-      const results = await searchProductsBackend(query)
-      setQuickProducts(results.products.slice(0, 3))
-      setQuickLive(results.live)
-      setQuickError(results.errorKind ? (results.error || "Unable to complete the search.") : null)
+      const stored = sessionStorage.getItem(STORE_PROMPT_KEY)
+      if (stored) {
+        setConvoInput(stored)
+        sessionStorage.removeItem(STORE_PROMPT_KEY)
+      }
+    } catch { /* noop */ }
+  }, [])
+
+  const loadRecipes = useCallback(async () => {
+    setRecipesLoading(true)
+    setRecipesError(null)
+    try {
+      const { recipes: list } = await fetchRecipes()
+      setRecipes(list.slice(0, 6))
+    } catch (err) {
+      setRecipesError("Unable to load featured recipes.")
     } finally {
-      setQuickLoading(false)
+      setRecipesLoading(false)
     }
+  }, [])
+
+  useEffect(() => { loadRecipes() }, [loadRecipes])
+
+  const handleConvoSubmit = (event: React.FormEvent) => {
+    event.preventDefault()
+    const q = convoInput.trim()
+    if (!q) return
+    setSuggestedPrompt(q)
+    navigate("/ask-quickcart")
   }
 
-  const runRecipePlan = async (event: React.FormEvent) => {
-    event.preventDefault()
-    const query = recipeText.trim()
-    if (!query) {
-      setRecipeError("Enter a dish to build your shopping list.")
-      return
-    }
-    setRecipeLoading(true)
-    setRecipeError(null)
-    setRecipePlan(null)
+  const handleSuggested = (prompt: string) => {
+    setSuggestedPrompt(prompt)
+    navigate("/ask-quickcart")
+  }
+
+  const handleRecipePlan = async (recipe: { name: string; default_servings: number }) => {
+    setConvoLoading(true)
     try {
-      const result = await planRecipe(query, servings)
-      if (!result.parsed_successfully) throw new Error(result.error || "This recipe could not be planned.")
-      setRecipePlan(result)
-      setSelectedIngredients(result.ingredients.map((ingredient) => ingredient.name))
-    } catch (error) {
-      setRecipeError(error instanceof Error ? error.message : "Recipe planning is unavailable.")
+      const result = await planRecipe(recipe.name, recipe.default_servings)
+      if (!result.parsed_successfully) throw new Error(result.error || "Could not plan this recipe.")
+      const matches = result.matched_products ?? {}
+      let added = 0
+      for (const ing of result.ingredients) {
+        const productList = matches[ing.name]
+        if (!productList?.length) continue
+        const match = productList[0]
+        if (!match.id || typeof match.price !== "number" || match.price <= 0) continue
+        addItem({
+          id: match.id,
+          name: match.name,
+          brand: match.brand || "Unknown",
+          price: match.price,
+          packSize: match.pack_size || "",
+          category: match.category || "",
+          imageUrl: match.image_url || "",
+          availability: match.availability || "in_stock",
+          tags: match.tags || [],
+          platform: "sample_catalogue",
+          source: "sample" as const,
+          similarity: match.similarity,
+          rankingScore: match.ranking_score,
+          matchExplanation: match.match_explanation,
+          spinId: match.spinId,
+          skuId: match.skuId,
+        })
+        added++
+      }
+      if (added === 0) {
+        // Fallback: still open basket-plan so user can review
+        navigate(`/basket-plan`)
+      } else {
+        navigate("/basket")
+      }
+    } catch {
+      navigate("/ask-quickcart")
     } finally {
-      setRecipeLoading(false)
+      setConvoLoading(false)
     }
   }
 
   return (
     <div className="home-page">
-      <aside className="demo-banner" role="status">
-        <strong>DEMO MODE — Instamart MCP Integration in Progress</strong>
-        <p>QuickCart AI is currently running in DEMO MODE.</p>
-        <p>We are working on integrating Instamart MCP to enable live product search, real-time availability, delivery address integration and actual shopping workflows.</p>
-        <p>Until the Instamart MCP integration is completed and verified, this application uses demo product data and simulated checkout functionality.</p>
-        <p>No real orders or payments are being placed.</p>
-        <p>Thank you for exploring QuickCart AI!</p>
-      </aside>
-      <section className="premium-hero">
-        <div className="hero-copy">
-          <span className="ai-badge"><Sparkles size={15} /> AI-powered grocery shopping</span>
-          <h1>Your groceries.<br /><span>Smarter shopping.</span></h1>
-          <p>Discover fresh groceries, turn recipes into shopping lists, and build a basket that fits the way you shop.</p>
-          <div className="hero-actions">
-            <Link className="primary-button" to="/products">Start Shopping <ArrowRight size={18} /></Link>
-            <a className="secondary-button" href="#recipe-planner"><WandSparkles size={18} /> Build with a Recipe</a>
-          </div>
-          <div className="hero-trust">
-            <span><Search size={16} /> Smart discovery</span>
-            <span><ClipboardList size={16} /> Recipe lists</span>
-            <span><ShoppingBasket size={16} /> One basket</span>
-          </div>
-        </div>
-        <div className="hero-art">
-          <div className="hero-art-shape" />
-          <div className="hero-image-wrap">
-            <img src={heroGrocery} alt="Premium grocery basket with fresh fruit" />
-          </div>
-          <div className="hero-float-card">
-            <span><Leaf size={17} /></span>
-            <div><strong>Fresh choice</strong><small>Everything in one place</small></div>
-          </div>
-        </div>
-      </section>
-
-      <section className="category-showcase" id="categories">
-        <div className="section-heading">
-          <div>
-            <span className="section-kicker">Explore categories</span>
-            <h2>What are you shopping for?</h2>
-          </div>
-          <Link to="/products">View all products <ArrowRight size={17} /></Link>
-        </div>
-        <div className="premium-category-grid">
-          {categories.map((category) => (
-            <Link
-              key={category.name}
-              className="premium-category-card"
-              to={`/products?category=${encodeURIComponent(category.name)}`}
-              aria-label={`${category.name}: ${category.subtitle}`}
-            >
-              <img src={category.image} alt={`${category.name} - ${category.subtitle}`} loading="lazy" />
-              <div className="category-overlay">
-                <div><strong>{category.name}</strong><span>{category.subtitle}</span></div>
-                <ArrowRight size={17} />
-              </div>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      <section className="recipe-planner" id="recipe-planner">
-        <div className="recipe-planner-copy">
-          <span className="section-kicker light">AI Recipe Planner</span>
-          <h2>What's cooking today?</h2>
-          <p>Tell QuickCart what you want to cook. We'll turn the recipe into a shopping list.</p>
-          <form className="recipe-form" onSubmit={runRecipePlan}>
-            <label htmlFor="recipe-dish">Dish or recipe</label>
-            <input
-              id="recipe-dish"
-              value={recipeText}
-              onChange={(event) => setRecipeText(event.target.value)}
-              placeholder="Try Paneer butter masala"
-            />
-            <div className="recipe-form-row">
-              <label>
-                <span>Servings</span>
-                <input
-                  type="number"
-                  min="1"
-                  max="20"
-                  value={servings}
-                  onChange={(event) => setServings(Math.max(1, Number(event.target.value) || 1))}
-                />
-              </label>
-              <button type="submit" disabled={recipeLoading}>
-                {recipeLoading ? "Planning..." : "Generate shopping list"} <ArrowRight size={17} />
-              </button>
+      <Section sm>
+        <div className="hero">
+          <div className="hero-copy">
+            <span className="hero-badge">
+              <Sparkles size={14} /> AI-powered shopping assistant
+            </span>
+            <h1 className="hero-title">Plan groceries.<br />Cook recipes.<br />Prepare for trips.</h1>
+            <p className="hero-lead">
+              QuickCart AI turns everyday needs — recipes, trips, parties and pantry restocking — into organised shopping lists and optimised baskets through a conversational assistant.
+            </p>
+            <div className="hero-actions">
+              <Button variant="primary" size="md" onClick={() => navigate("/ask-quickcart")}>
+                <Sparkles size={16} /> Start with AI Assistant <ArrowRight size={17} />
+              </Button>
+              <Button variant="secondary" onClick={() => navigate("/recipes")}>
+                <ClipboardList size={16} /> Browse Recipes
+              </Button>
             </div>
+            <div className="hero-trust">
+              <span><Leaf size={15} /> Pantry-aware planning</span>
+              <span><ShoppingBasket size={15} /> One optimised basket</span>
+              <span><MapPin size={15} /> Trip &amp; event ready</span>
+            </div>
+          </div>
+          <div className="hero-art">
+            <CardImage
+              src={aiShoppingAssistant}
+              alt="QuickCart AI shopping assistant"
+              height={470}
+              className="hero-image"
+            />
+            <div className="hero-float">
+              <span className="float-label"><Leaf size={15} /> Fresh choice</span>
+            </div>
+          </div>
+        </div>
+      </Section>
+
+      <Section sm className="convo-section">
+        <div className="convo-card">
+          <div className="convo-copy">
+            <span className="qc-kicker">Conversational shopping</span>
+            <h2>Tell QuickCart what you need</h2>
+            <p>Describe your situation in plain language and get a ready-to-shop basket.</p>
+          </div>
+          <form className="convo-form" onSubmit={handleConvoSubmit}>
+            <input
+              value={convoInput}
+              onChange={(e) => setConvoInput(e.target.value)}
+              placeholder="e.g. Plan groceries for my Manali trip for 3 people"
+              aria-label="Conversational shopping input"
+            />
+            <Button variant="primary" loading={convoLoading} type="submit">
+              {convoLoading ? <LoaderCircle className="spin" size={17} /> : <ArrowRight size={17} />}
+              {convoLoading ? "Understanding..." : "Ask QuickCart"}
+            </Button>
           </form>
-          <div className="recipe-suggestions">
-            <span>Popular:</span>
-            {recipeSuggestions.map((suggestion) => (
-              <button type="button" key={suggestion} onClick={() => setRecipeText(suggestion)}>{suggestion}</button>
+          <p className="convo-hint">Try: "I want to cook paneer butter masala for 5 people"</p>
+        </div>
+      </Section>
+
+      <Section>
+        <div className="prompts">
+          <div className="prompts-header">
+            <span className="qc-kicker">Suggested prompts</span>
+            <h2>Start a conversation</h2>
+          </div>
+          <div className="prompt-chips">
+            {SUGGESTED_PROMPTS.map((prompt) => (
+              <button
+                key={prompt}
+                type="button"
+                className="prompt-chip"
+                onClick={() => handleSuggested(prompt)}
+              >
+                {prompt} <ArrowRight size={14} />
+              </button>
             ))}
           </div>
-          {recipeError && <p className="recipe-error" role="alert">{recipeError}</p>}
-          {recipePlan && (
-            <div className="recipe-result">
-              <div className="recipe-result-heading">
-                <div><strong>{recipePlan.recipe.name}</strong><span><Users size={14} /> {recipePlan.servings} servings · <Clock3 size={14} /> {recipePlan.cooking_time} min</span></div>
-              </div>
-              <div className="ingredient-chips">
-                {recipePlan.ingredients.map((ingredient, index) => {
-                  const checked = selectedIngredients.includes(ingredient.name)
-                  const matches = recipePlan.matched_products?.[ingredient.name] || []
-                  return (
-                    <label className="ingredient-check" key={`${ingredient.name}-${ingredient.unit}-${index}`}>
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={(event) =>
-                          setSelectedIngredients((current) =>
-                            event.target.checked
-                              ? [...current, ingredient.name]
-                              : current.filter((name) => name !== ingredient.name),
-                          )
-                        }
-                      />
-                      <span>
-                        <strong>{ingredient.name}</strong> · {ingredient.quantity} {ingredient.unit}
-                        {matches.length > 0 ? ` · ${matches[0].name}` : " · Unmatched"}
-                      </span>
-                    </label>
-                  )
-                })}
-              </div>
-              <button
-                type="button"
-                className="recipe-add-selected"
-                onClick={() => {
-                  selectedIngredients.forEach((name) => {
-                    const matches = recipePlan.matched_products?.[name] || []
-                    const match = matches[0]
-                    if (!match) return
-                    const demoProduct = DEMO_PRODUCTS.find((product) =>
-                      product.name.toLowerCase().includes(match.name.toLowerCase()) ||
-                      match.name.toLowerCase().includes(product.name.toLowerCase()),
-                    )
-                    if (demoProduct) addItem(demoProduct)
-                  })
-                }}
-              >
-                Add selected matched products
-              </button>
-              <Link to="/shopping-list">Open shopping list <ArrowRight size={16} /></Link>
-            </div>
-          )}
         </div>
-        <div className="recipe-planner-visual">
-          <img
-            src={recipeImage}
-            alt={recipePlan ? `Prepared ${recipePlan.recipe.name}` : "Fresh ingredients gathered for recipe planning"}
-            loading="lazy"
-          />
-        </div>
-      </section>
+      </Section>
 
-      <section className="quick-search-section">
-        <div className="section-heading">
-          <div><span className="section-kicker">Quick discovery</span><h2>Find groceries instantly</h2></div>
-          {quickProducts.length > 0 && <span className={`source-badge ${quickLive ? "live" : "demo"}`}>{quickLive ? "Live results" : "Sample catalogue"}</span>}
-        </div>
-        <form className="premium-search-form" onSubmit={runQuickSearch}>
-          <Search size={19} />
-          <input value={quickQuery} onChange={(event) => setQuickQuery(event.target.value)} placeholder="Search milk, rice, vegetables..." aria-label="Quick search" />
-          <button type="submit" disabled={quickLoading}>{quickLoading ? "Searching..." : "Search"}</button>
-        </form>
-        {quickError && <p className="quick-search-error" role="alert">{quickError}</p>}
-        {quickProducts.length > 0 && (
-          <div className="quick-product-grid">
-            {quickProducts.map((product) => (
-              <article className="quick-product" key={product.id}>
-                <div><span>{product.brand || "Provider"}</span><h3>{product.name}</h3><p>{product.packSize || "Pack size unavailable"} · ₹{product.price.toFixed(2)}</p></div>
-                <button type="button" onClick={() => addItem(product as Product)} disabled={product.availability === "out_of_stock"}><ShoppingBasket size={16} /> Add</button>
-              </article>
+      <Section sm>
+        <SectionHeader
+          kicker="Featured recipes"
+          title="Cooking made simple"
+          description="Pick a recipe and QuickCart AI plans the ingredients, checks your pantry and adds matches to your basket."
+          centered
+        />
+        {recipesLoading ? (
+          <div className="recipes-skeleton">
+            {[0, 1, 2].map((i) => (
+                <div key={i} className="recipe-skeleton-card">
+                  <div className="sk-image" /><div className="sk-body"></div>
+                </div>
+            ))}
+          </div>
+        ) : recipesError ? (
+          <EmptyState title="Recipes unavailable" description={recipesError} error />
+        ) : recipes.length === 0 ? (
+          <EmptyState title="No recipes available" description="The recipe catalogue is not reachable right now." />
+        ) : (
+          <div className="recipe-grid">
+            {recipes.map((recipe) => (
+              <Card key={recipe.id} raised className="recipe-card">
+                <CardBody>
+                  <div className="recipe-meta">
+                    <Badge variant="sample">Recipe</Badge>
+                    <span className="recipe-time"><Clock3 size={13} /> {recipe.cooking_time ?? 30} min</span>
+                  </div>
+                  <h3>{recipe.name}</h3>
+                  <p className="recipe-desc">{recipe.default_servings} servings · {recipe.cuisine || "Indian cuisine"}</p>
+                  <div className="recipe-tags">
+                    {(recipe.dietary_type ?? []).slice(0, 3).map((tag) => (
+                      <span key={tag} className="recipe-tag">{tag}</span>
+                    ))}
+                  </div>
+                  <Button variant="ghost" size="sm" onClick={() => handleRecipePlan(recipe)} className="recipe-plan-btn">
+                    Plan ingredients <ArrowRight size={13} />
+                  </Button>
+                </CardBody>
+              </Card>
             ))}
           </div>
         )}
-      </section>
+      </Section>
 
-      <section className="smart-shopping">
-        <div className="section-heading centered">
-          <div><span className="section-kicker">Built for easier shopping</span><h2>Smarter from search to basket</h2></div>
+      <Section>
+        <SectionHeader
+          kicker="Plan for any occasion"
+          title="Trips, events and pantry"
+          description="Generate grocery baskets for travel, celebrations and everyday restocking."
+          centered
+        />
+        <div className="feature-grid">
+          <Card raised className="feature-card feature-card--trip">
+            <CardImage src={tripPlanner} alt="Trip planner" height="200" className="feature-image" />
+            <SourceTag source="sample" className="feature-source" />
+            <CardBody>
+              <span className="feature-kicker">Trip Planner</span>
+              <h3>Travel grocery planner</h3>
+              <p>Destination, duration, travellers and meals — converted into a deduplicated grocery basket.</p>
+              <Button variant="ghost" size="sm" onClick={() => navigate("/trip-planner")}>
+                Plan trip <ArrowRight size={13} />
+              </Button>
+            </CardBody>
+          </Card>
+          <Card raised className="feature-card feature-card--event">
+            <CardImage src={eventPlanner} alt="Event planner" height="200" className="feature-image" />
+            <SourceTag source="sample" className="feature-source" />
+            <CardBody>
+              <span className="feature-kicker">Event Planner</span>
+              <h3>Party &amp; celebration list</h3>
+              <p>Birthdays, gatherings and picnics with menu suggestions and estimated quantities.</p>
+              <Button variant="ghost" size="sm" onClick={() => navigate("/event-planner")}>
+                Plan event <ArrowRight size={13} />
+              </Button>
+            </CardBody>
+          </Card>
+          <Card raised className="feature-card feature-card--pantry">
+            <CardImage src={pantryManager} alt="Pantry manager" height="200" className="feature-image" />
+            <SourceTag source="sample" className="feature-source" />
+            <CardBody>
+              <span className="feature-kicker">Pantry Manager</span>
+              <h3>Pantry restock preview</h3>
+              <p>Track what you have, mark low-stock items and get restock suggestions.</p>
+              <Button variant="ghost" size="sm" onClick={() => navigate("/pantry")}>
+                Manage pantry <ArrowRight size={13} />
+              </Button>
+            </CardBody>
+          </Card>
         </div>
-        <div className="smart-feature-grid">
-          <article><span>01</span><Search size={24} /><h3>Smart product search</h3><p>Search the live or configured provider catalogue and local demo fallback.</p></article>
-          <article><span>02</span><WandSparkles size={24} /><h3>Recipe planning</h3><p>Convert supported local recipes into scaled ingredient lists.</p></article>
-          <article><span>03</span><ShoppingBasket size={24} /><h3>Persistent basket</h3><p>Add products, adjust quantities and keep the basket across refreshes.</p></article>
-        </div>
-      </section>
+      </Section>
 
-      <section className="lifestyle-banner">
-        <img src={shoppingLifestyle} alt="Fresh groceries prepared for a convenient shopping trip" loading="lazy" />
-        <div><span className="section-kicker light">Shop with confidence</span><h2>Fresh choices. One organised basket.</h2><p>Your shopping stays saved on this device, ready when you are.</p><Link className="secondary-button light-button" to="/basket">View Basket <ArrowRight size={18} /></Link></div>
-      </section>
+      <Section sm className="works-section">
+        <SectionHeader
+          kicker="How QuickCart AI works"
+          title="From request to basket"
+          description="A conversational assistant that organises your grocery shopping in a few steps."
+          centered
+        />
+        <div className="steps-grid">
+          {[1, 2, 3, 4, 5, 6].map((n) => {
+            const step = STEPS[n - 1]
+            return (
+              <Card key={n} className="step-card">
+                <div className="step-number">{n}</div>
+                <div className="step-body">
+                  <h3>{step.title}</h3>
+                  <p>{step.desc}</p>
+                </div>
+              </Card>
+            )
+          })}
+        </div>
+      </Section>
+
+      <Section sm className="cta-section">
+        <div className="cta-card">
+          <div className="cta-copy">
+            <span className="qc-kicker qc-kicker--mint">Ready to shop smarter?</span>
+            <h2>Start your first basket with QuickCart AI</h2>
+          </div>
+          <div className="cta-actions">
+            <Button variant="primary" onClick={() => navigate("/ask-quickcart")}>
+              <Sparkles size={16} /> Open AI Assistant
+            </Button>
+            <Button variant="secondary" onClick={() => navigate("/recipes")}>
+              Browse Recipes <ArrowRight size={16} />
+            </Button>
+          </div>
+        </div>
+      </Section>
 
       <footer className="premium-footer">
-        <div className="footer-brand"><img src={logo} alt="QuickCart AI" /> <div><strong>QuickCart <span>AI</span></strong><p>AI-powered grocery discovery and shopping preparation.</p></div></div>
-        <nav aria-label="Footer navigation"><Link to="/">Home</Link><Link to="/products">Products</Link><Link to="/shopping-list">Shopping List</Link><Link to="/basket">Basket</Link><Link to="/about">About</Link></nav>
-        <p className="footer-meta">Frontend portfolio project · React · TypeScript · Zustand</p>
+        <div className="footer-inner">
+          <div className="footer-brand">
+            <img src={logo} alt="QuickCart AI" className="footer-logo" />
+            <div>
+              <strong>QuickCart <span>AI</span></strong>
+              <p>AI-powered grocery discovery and shopping preparation.</p>
+            </div>
+          </div>
+          <nav aria-label="Footer navigation">
+            <Link to="/">Home</Link>
+            <Link to="/ask-quickcart">AI Assistant</Link>
+            <Link to="/recipes">Recipes</Link>
+            <Link to="/shopping-list">Shopping List</Link>
+            <Link to="/basket">My Basket</Link>
+            <Link to="/about">About</Link>
+          </nav>
+          <p className="footer-meta">Frontend portfolio project · React · TypeScript · Zustand</p>
+        </div>
       </footer>
     </div>
   )
 }
+
+const STEPS = [
+  { title: "Tell QuickCart AI what you need", desc: "Describe a recipe, trip, event or household list in plain language." },
+  { title: "It understands your requirements", desc: "The assistant parses items, quantities, people and any budget you supply." },
+  { title: "It prepares your shopping list", desc: "Ingredients are organised, deduplicated and checked against your pantry." },
+  { title: "It recommends matching products", desc: "Products are matched from the catalogue with prices and availability." },
+  { title: "You review and add to basket", desc: "Adjust quantities, remove duplicates and confirm your basket." },
+  { title: "Checkout on your preferred platform", desc: "Hand off to Blinkit, Zepto or Instamart to complete purchase." },
+]

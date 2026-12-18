@@ -14,6 +14,20 @@ const IMAGE_FALLBACK =
     </svg>`,
   )
 
+
+function isValidImageUrl(url: string): boolean {
+  if (!url || typeof url !== "string") return false
+  const trimmed = url.trim()
+  if (!trimmed) return false
+  if (trimmed.includes("quickcommerce.example.com")) return false
+  try {
+    const parsed = new URL(trimmed)
+    return parsed.protocol === "http:" || parsed.protocol === "https:" || parsed.protocol === "data:"
+  } catch {
+    return false
+  }
+}
+
 export default function Basket() {
   const items = useBasketStore((state) => state.items)
   const updateQuantity = useBasketStore((state) => state.updateQuantity)
@@ -78,21 +92,21 @@ export default function Basket() {
         <section className="basket-items" aria-label="Basket items">
           {items.map((item) => (
             <article className="basket-item" key={item.id}>
-              <div className="basket-product-image">
-                {item.imageUrl && !item.imageUrl.includes("quickcommerce.example.com") ? (
-                  <img
-                    src={item.imageUrl}
-                    alt={`${item.name} - ${item.brand || "grocery product"}`}
-                    loading="lazy"
-                    onError={(event) => {
-                      event.currentTarget.onerror = null
-                      event.currentTarget.src = IMAGE_FALLBACK
-                    }}
-                  />
-                ) : (
-                  <ShoppingBasket size={28} />
-                )}
-              </div>
+               <div className="basket-product-image">
+                 {isValidImageUrl(item.imageUrl || "") ? (
+                   <img
+                     src={item.imageUrl}
+                     alt={`${item.name} - ${item.brand || "grocery product"}`}
+                     loading="lazy"
+                     onError={(event) => {
+                       event.currentTarget.onerror = null
+                       event.currentTarget.src = IMAGE_FALLBACK
+                     }}
+                   />
+                 ) : (
+                   <ShoppingBasket size={28} />
+                 )}
+               </div>
               <div className="basket-product-info">
                 <p>{item.brand || "QuickCart provider"}</p>
                 <h2>{item.name}</h2>
