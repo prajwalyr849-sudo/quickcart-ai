@@ -159,6 +159,26 @@ def _parse_api_response(data: Any, platform: str) -> List[Dict[str, Any]]:
         elif isinstance(images, dict):
             image = str(images.get("url") or images.get("image") or "")
 
+        # Fallback: check other common image field names from different providers
+        if not image:
+            for field in ("image_url", "imageUrl", "thumbnail", "thumbnail_url", "picture", "photo", "img"):
+                val = item.get(field)
+                if val:
+                    if isinstance(val, list) and val:
+                        image = str(val[0]) if not isinstance(val[0], dict) else str(val[0].get("url", ""))
+                    elif isinstance(val, dict):
+                        image = str(val.get("url") or val.get("image") or "")
+                    else:
+                        image = str(val)
+                    if image:
+                        break
+
+        # Normalize URL: handle relative URLs by detecting common CDN patterns
+        # We can't prepend a base URL without knowing the provider, so just ensure it's a valid URL
+        if image and not (image.startswith("http://") or image.startswith("https://") or image.startswith("data:")):
+            # Relative URL - could be from a CDN, log for debugging but don't guess the base
+            logger.debug(f"Relative image URL detected for product {name}: {image[:100]}")
+
         platform_info = item.get("platform")
         actual_platform = platform
         if isinstance(platform_info, dict):

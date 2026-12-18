@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react"
 import { useSearchParams } from "react-router-dom"
-import { AlertCircle, LoaderCircle, PackageSearch, Plus } from "lucide-react"
+import { AlertCircle, LoaderCircle, PackageSearch, Plus, Minus, Database, Globe } from "lucide-react"
 import "./ProductGridPreview.css"
-import { semanticProductSearch } from "../lib/api"
-import type { ApiProduct, SearchResults } from "../lib/api"
+import { unifiedProductSearch, type UnifiedSearchResponse } from "../lib/api"
 import type { Product } from "../lib/types"
 import { useBasketStore } from "../store/basketStore"
 import { DEMO_PRODUCTS } from "../data/demoProducts"
@@ -35,20 +34,58 @@ const IMAGE_FALLBACK =
   )
 
 
+function isValidImageUrl(url: string): boolean {
+  if (!url || typeof url !== "string") return false
+  const trimmed = url.trim()
+  if (!trimmed) return false
+  // Reject demo placeholder URLs
+  if (trimmed.includes("quickcommerce.example.com")) return false
+  // Must be a valid HTTP/HTTPS URL or data URI
+  try {
+    const parsed = new URL(trimmed)
+    return parsed.protocol === "http:" || parsed.protocol === "https:" || parsed.protocol === "data:"
+  } catch {
+    return false
+  }
+}
+
+
 export default function ProductGridPreview() {
   const [searchParams] = useSearchParams()
   const initialQuery = searchParams.get("query") || ""
   const initialCategory = searchParams.get("category") || "All"
   const [query, setQuery] = useState(initialQuery)
   const [category, setCategory] = useState(initialCategory === "All" ? "Everything" : initialCategory)
-  const [products, setProducts] = useState<ApiProduct[]>([])
+  const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [errorKind, setErrorKind] = useState<SearchResults["errorKind"]>()
+  const [errorKind, setErrorKind] = useState<UnifiedSearchResponse["status"]>()
   const [live, setLive] = useState(false)
   const [aiMatched, setAiMatched] = useState(false)
   const [searched, setSearched] = useState(false)
+  const [searchMode, setSearchMode] = useState<"sample" | "live">("sample")
   const addItem = useBasketStore((state) => state.addItem)
+  const updateQuantity = useBasketStore((state) => state.updateQuantity)
+  const basketItems = useBasketStore((state) => state.items)
+
+  const getBasketQuantity = (productId: string | number) => {
+    const item = basketItems.find((item) => item.id === productId)
+    return item?.quantity || 0
+  }
+
+  const handleAdd = (product: Product) => {
+    addItem(product)
+  }
+
+  const handleQuantityChange = (productId: string | number, delta: number) => {
+    const currentQty = getBasketQuantity(productId)
+    const newQty = currentQty + delta
+    if (newQty <= 0) {
+      updateQuantity(productId, 0)
+    } else {
+      updateQuantity(productId, newQty)
+    }
+  }
 
   const fetchProducts = async (searchQuery: string) => {
     const trimmed = searchQuery.trim()
@@ -62,30 +99,66 @@ export default function ProductGridPreview() {
     setCategory("Everything")
     setSearched(true)
     try {
-      const results = await semanticProductSearch(trimmed, 8)
-      if (results.errorKind) {
-        const localMatches = DEMO_PRODUCTS.filter((product) => {
-          const searchable = `${product.name} ${product.brand || ""} ${product.category || ""} ${product.tags?.join(" ") || ""}`.toLowerCase()
-          return trimmed.toLowerCase().split(/\s+/).some((token) => searchable.includes(token))
-        })
-        setProducts(localMatches.slice(0, 8))
-        setLive(false)
+      const results = await unifiedProductSearch(trimmed, searchMode, 20)
+      if (results.status === "empty") {
+        // For sample mode, also try local demo products as fallback
+        if (searchMode === "sample") {
+          const localMatches = DEMO_PRODUCTS.filter((product) => {
+            const searchable = `${product.name} ${product.brand || ""} ${product.category || ""} ${product.tags?.join(" ") || ""}`.toLowerCase()
+            return trimmed.toLowerCase().split(/\s+/).some((token) => searchable.includes(token))
+          })
+          setProducts(localMatches.slice(0, 20))
+          setLive(false)
+          setAiMatched(false)
+          setErrorKind("empty")
+          setError(localMatches.length ? null : "No demo products matched this search.")
+          return
+        }
+        setProducts([])
+        setLive(results.mode === "live")
         setAiMatched(false)
-        setErrorKind(undefined)
-        setError(localMatches.length ? null : "No demo products matched this search.")
+        setErrorKind("empty")
+        setError("No products found. Try a different search term.")
         return
       }
-      setProducts(results.products)
-      setLive(results.live)
-      setAiMatched((results as SearchResults & { aiMatched?: boolean }).aiMatched === true)
-      setErrorKind(results.errorKind)
-      if (results.errorKind) {
-        setError(results.error || "The product service could not complete the search.")
-      } else if (results.products.length === 0) {
-        setError(null)
-      } else {
-        setError(null)
+      if (results.status === "unavailable") {
+        setProducts([])
+        setLive(false)
+        setAiMatched(false)
+        setErrorKind("unavailable")
+        setError(results.message)
+        return
       }
+      if (results.status === "authentication_error") {
+        setProducts([])
+        setLive(false)
+        setAiMatched(false)
+        setErrorKind("authentication_error")
+        setError("Live search requires valid API credentials. Please check configuration.")
+        return
+      }
+      if (results.status === "timeout") {
+        setProducts([])
+        setLive(false)
+        setAiMatched(false)
+        setErrorKind("timeout")
+        setError("Search timed out. Please retry.")
+        return
+      }
+      if (results.status === "error") {
+        setProducts([])
+        setLive(false)
+        setAiMatched(false)
+        setErrorKind("error")
+        setError(results.message || "Unable to complete the search.")
+        return
+      }
+      // Success
+      setProducts(results.products)
+      setLive(results.mode === "live")
+      setAiMatched(searchMode === "sample" && results.products.length > 0)
+      setErrorKind(undefined)
+      setError(null)
     } finally {
       setLoading(false)
     }
@@ -132,6 +205,25 @@ export default function ProductGridPreview() {
         {aiMatched && !loading && <span className="source-badge ai-match">AI Matched</span>}
       </header>
 
+      <div className="search-mode-selector" role="group" aria-label="Search mode">
+        <button
+          type="button"
+          className={searchMode === "sample" ? "active" : ""}
+          onClick={() => setSearchMode("sample")}
+          aria-pressed={searchMode === "sample"}
+        >
+          <Database size={16} /> SAMPLE DATA
+        </button>
+        <button
+          type="button"
+          className={searchMode === "live" ? "active" : ""}
+          onClick={() => setSearchMode("live")}
+          aria-pressed={searchMode === "live"}
+        >
+          <Globe size={16} /> LIVE DATA
+        </button>
+      </div>
+
       <form className="product-search" onSubmit={(event) => { event.preventDefault(); fetchProducts(query) }}>
         <input
           value={query}
@@ -154,7 +246,12 @@ export default function ProductGridPreview() {
       {!loading && error && (
         <div className="state-panel error" role="alert">
           <AlertCircle size={28} />
-          <h2>{errorKind === "auth" ? "Authentication required" : errorKind === "network" || errorKind === "timeout" ? "Cannot connect to product search" : "Unable to load products"}</h2>
+          <h2>
+            {errorKind === "authentication_error" ? "Authentication required" :
+             errorKind === "timeout" ? "Search timed out" :
+             errorKind === "unavailable" ? "Live search unavailable" :
+             "Unable to load products"}
+          </h2>
           <p>{error}</p>
           <button className="retry-button" type="button" onClick={() => fetchProducts(query)}>Retry</button>
         </div>
@@ -171,10 +268,10 @@ export default function ProductGridPreview() {
           {displayed.map((product) => (
             <article className="product-card" key={product.id}>
               <div className="product-image">
-                {product.imageUrl && !product.imageUrl.includes("quickcommerce.example.com") ? (
+                {isValidImageUrl(product.imageUrl || "") ? (
                   <img
                     src={product.imageUrl}
-                    alt={`${product.name} - ${product.brand || "demo grocery product"}`}
+                    alt={`${product.name} - ${product.brand || "grocery product"}`}
                     loading="lazy"
                     onError={(event) => {
                       event.currentTarget.onerror = null
@@ -196,9 +293,43 @@ export default function ProductGridPreview() {
                 <div className="availability"><span /> {product.availability === "out_of_stock" ? "Currently unavailable" : "Available"}</div>
                 <div className="product-bottom">
                   <strong>₹{product.price.toFixed(2)}</strong>
-                  <button type="button" onClick={() => addItem(product as Product)} disabled={product.availability === "out_of_stock"} aria-label={`Add ${product.name} to basket`}>
-                    <Plus size={17} /> Add
-                  </button>
+                  {(() => {
+                    const qty = getBasketQuantity(product.id)
+                    if (qty === 0) {
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => handleAdd(product as Product)}
+                          disabled={product.availability === "out_of_stock"}
+                          aria-label={`Add ${product.name} to basket`}
+                          className="add-button"
+                        >
+                          <Plus size={17} /> Add
+                        </button>
+                      )
+                    }
+                    return (
+                      <div className="quantity-selector" aria-label={`Quantity for ${product.name}`}>
+                        <button
+                          type="button"
+                          onClick={() => handleQuantityChange(product.id, -1)}
+                          aria-label={`Decrease ${product.name}`}
+                          disabled={product.availability === "out_of_stock"}
+                        >
+                          <Minus size={15} />
+                        </button>
+                        <span className="quantity-value">{qty}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleQuantityChange(product.id, 1)}
+                          aria-label={`Increase ${product.name}`}
+                          disabled={product.availability === "out_of_stock"}
+                        >
+                          <Plus size={15} />
+                        </button>
+                      </div>
+                    )
+                  })()}
                 </div>
               </div>
             </article>

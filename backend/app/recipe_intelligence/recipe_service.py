@@ -18,11 +18,123 @@ from app.recipe_intelligence.quantity_scaler import (
     format_scaled_ingredients,
 )
 from app.recipe_intelligence.recipe_database import get_recipe, list_recipes, search_recipes, get_default_servings
+from app.recipe_intelligence.ingredient_identity import (
+    MATCHED,
+    LOW_CONFIDENCE,
+    UNMATCHED,
+    match_ingredient,
+    normalize_ingredient_name,
+    normalize_unit,
+    get_ingredient_category,
+    consolidate_ingredients,
+)
 
 
 def _recipe_name(recipe: Dict[str, Any]) -> str:
     """Get recipe name, supporting both 'name' and 'recipe_name' keys for backward compatibility."""
     return recipe.get("recipe_name") or recipe.get("name") or "Unknown recipe"
+
+
+def _attach_ingredient_matching(
+    ingredients: list[Dict[str, Any]],
+) -> tuple[list[Dict[str, Any]], Dict[str, list[Dict[str, Any]]]]:
+    """Match every ingredient against the sample catalogue with confidence status.
+
+    Returns a tuple of:
+    - ingredients enriched with matching_status, matched_product, match_score,
+      match_explanation, matching_method, normalized_name, normalized_unit, category
+    - matched_products map keyed by ingredient name for API consumers
+    """
+    try:
+        from app.product_intelligence.sample_catalogue import load_sample_catalogue
+        from app.product_intelligence.semantic_search import get_shared_semantic_search
+
+        products = load_sample_catalogue()
+        ranker = get_shared_semantic_search(products)
+    except Exception:
+        # If the catalogue/search is unavailable, return ingredients unmatched
+        matched_ingredients = []
+        for ing in ingredients:
+            enriched = dict(ing)
+            enriched.update(
+                {
+                    "matching_status": UNMATCHED,
+                    "matched_product": None,
+                    "match_score": 0.0,
+                    "match_explanation": "Catalogue search unavailable",
+                    "matching_method": "none",
+                    "normalized_name": normalize_ingredient_name(str(ing.get("name", ""))),
+                    "normalized_unit": normalize_unit(str(ing.get("unit", ""))),
+                    "category": None,
+                }
+            )
+            matched_ingredients.append(enriched)
+        return matched_ingredients, {}
+
+    matched_ingredients: list[Dict[str, Any]] = []
+    matched_products: Dict[str, list[Dict[str, Any]]] = {}
+
+    for ing in ingredients:
+        name = str(ing.get("name", "")).strip()
+        enriched = dict(ing)
+        enriched["normalized_name"] = normalize_ingredient_name(name)
+        enriched["normalized_unit"] = normalize_unit(str(ing.get("unit", "")))
+        enriched["category"] = get_ingredient_category(name)
+
+        if not name:
+            enriched.update(
+                {
+                    "matching_status": UNMATCHED,
+                    "matched_product": None,
+                    "match_score": 0.0,
+                    "match_explanation": "Empty ingredient name",
+                    "matching_method": "none",
+                }
+            )
+            matched_ingredients.append(enriched)
+            continue
+
+        matches = ranker.search(name, top_k=5)
+        match_result = match_ingredient(name, matches)
+
+        top_product = match_result.product
+        product_payload = None
+        if top_product is not None:
+            product_payload = {
+                "id": top_product.get("id"),
+                "name": top_product.get("name"),
+                "brand": top_product.get("brand"),
+                "category": top_product.get("category"),
+                "price": float(top_product.get("price") or 0),
+                "pack_size": top_product.get("pack_size"),
+                "availability": top_product.get("availability"),
+                "image_url": top_product.get("image"),
+                "tags": top_product.get("tags"),
+                "ranking_score": top_product.get("ranking_score"),
+                "similarity": top_product.get("similarity"),
+                "match_explanation": top_product.get("match_explanation"),
+                "source": "sample",
+            }
+
+        enriched.update(
+            {
+                "matching_status": match_result.status,
+                "matched_product": product_payload,
+                "match_score": match_result.score,
+                "match_explanation": match_result.explanation,
+                "matching_method": match_result.matching_method,
+            }
+        )
+        matched_ingredients.append(enriched)
+
+        # Build the matched_products map (top match per ingredient name)
+        key = name
+        if product_payload is not None:
+            matched_products.setdefault(key, []).append(product_payload)
+        else:
+            matched_products.setdefault(key, [])
+
+    return matched_ingredients, matched_products
 
 
 def plan_recipe(
@@ -171,7 +283,12 @@ def plan_recipe(
     # Step 4: Scale the ingredients
     scaled_ingredients = scale_recipe_ingredients(recipe, final_servings)
 
-    # Step 5: Build the response
+    # Step 5: Match ingredients to catalogue products with confidence status
+    matched_ingredients, matched_products = _attach_ingredient_matching(
+        scaled_ingredients
+    )
+
+    # Step 6: Build the response
     result: Dict[str, Any] = {
         "query": user_query,
         "dish": dish_alias,
@@ -186,7 +303,8 @@ def plan_recipe(
             "license": recipe.get("license", ""),
             "provenance": recipe.get("provenance", ""),
         },
-        "ingredients": scaled_ingredients,
+        "ingredients": matched_ingredients,
+        "matched_products": matched_products,
         "instructions": recipe.get("cooking_instructions"),
         "cooking_time": recipe["cooking_time"],
         "difficulty": recipe["difficulty"],
@@ -273,6 +391,11 @@ def plan_recipe_with_servings(
     # Scale ingredients to the specified servings
     scaled_ingredients = scale_recipe_ingredients(recipe, servings)
 
+    # Match ingredients to catalogue products with confidence status
+    matched_ingredients, matched_products = _attach_ingredient_matching(
+        scaled_ingredients
+    )
+
     result: Dict[str, Any] = {
         "query": user_query,
         "dish": dish_alias,
@@ -287,7 +410,8 @@ def plan_recipe_with_servings(
             "license": recipe.get("license", ""),
             "provenance": recipe.get("provenance", ""),
         },
-        "ingredients": scaled_ingredients,
+        "ingredients": matched_ingredients,
+        "matched_products": matched_products,
         "instructions": recipe.get("cooking_instructions"),
         "cooking_time": recipe["cooking_time"],
         "difficulty": recipe["difficulty"],

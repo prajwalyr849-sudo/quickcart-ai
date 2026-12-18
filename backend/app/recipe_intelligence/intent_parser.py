@@ -52,6 +52,117 @@ DISH_ALIASES: Dict[str, List[str]] = {
         "neer dosa",
         "rava dosa",
     ],
+    "rava_upma": [
+        "rava upma",
+        "upma",
+        "sooji upma",
+        "semolina upma",
+    ],
+    "kanda_poha": [
+        "kanda poha",
+        "poha",
+        "onion poha",
+        "flattened rice",
+    ],
+    "aloo_paratha": [
+        "aloo paratha",
+        "potato paratha",
+        "paratha",
+    ],
+    "medu_vada": [
+        "medu vada",
+        "urad dal vada",
+        "vada",
+        "ulundu vadai",
+    ],
+    "besan_chilla": [
+        "besan chilla",
+        "chilla",
+        "gram flour pancake",
+        "besan cheela",
+    ],
+    "lemon_rice": [
+        "lemon rice",
+        "chitranna",
+        "nimbehannu anna",
+    ],
+    "curd_rice": [
+        "curd rice",
+        "yogurt rice",
+        "thayir sadam",
+        "dahi chawal",
+    ],
+    "bisi_bele_bath": [
+        "bisi bele bath",
+        "bisibelebath",
+        "hot lentil rice",
+    ],
+    "chole_masala": [
+        "chole masala",
+        "chana masala",
+        "chickpea curry",
+        "punjabi chole",
+    ],
+    "rajma_masala": [
+        "rajma masala",
+        "kidney bean curry",
+        "rajma",
+    ],
+    "aloo_gobi": [
+        "aloo gobi",
+        "potato cauliflower",
+        "gobi aloo",
+    ],
+    "palak_paneer": [
+        "palak paneer",
+        "spinach paneer",
+        "saag paneer",
+    ],
+    "vegetable_sambar": [
+        "sambar",
+        "vegetable sambar",
+        "sambhar",
+    ],
+    "tomato_rasam": [
+        "rasam",
+        "tomato rasam",
+        "thakkali rasam",
+        "tomato saar",
+    ],
+    "ven_pongal": [
+        "ven pongal",
+        "pongal",
+        "khara pongal",
+        "savory pongal",
+    ],
+    "ragi_mudde": [
+        "ragi mudde",
+        "ragi ball",
+        "finger millet balls",
+        "ragi sankati",
+    ],
+    "coconut_chutney": [
+        "coconut chutney",
+        "thengai chutney",
+        "nariyal chutney",
+    ],
+    "onion_pakora": [
+        "onion pakora",
+        "onion bhaji",
+        "pyaz ke pakode",
+        "onion fritters",
+    ],
+    "pav_bhaji": [
+        "pav bhaji",
+        "pao bhaji",
+        "bombay pav bhaji",
+    ],
+    "vegetable_kurma": [
+        "vegetable kurma",
+        "veg kurma",
+        "vegetable korma",
+        "mixed vegetable kurma",
+    ],
 }
 
 # Reverse mapping: alias -> recipe_id
