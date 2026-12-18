@@ -1,0 +1,280 @@
+/* Home.css — QuickCart AI Premium Grocery Commerce Design */
+
+/* Design Tokens */
+:root {
+  --forest-green: #174D38;
+  --primary-green: #168542;
+  --warm-ivory: #FAF8F1;
+  --white: #FFFFFF;
+  --charcoal: #202820;
+  --muted-grey: #737373;
+  --grey-border: #e0e0e0;
+  --light-green-bg: #F3FAF4;
+}
+
+/* Hero Section */
+.hero-section {
+  position: relative;
+  overflow: hidden;
+  margin-bottom: 4rem;
+}
+
+.hero-section .hero-image {
+  position: relative;
+  width: 100%;
+  height: 450px;
+  margin-bottom: 0;
+}
+
+.hero-section .hero-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.hero-section .hero-text {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 0 1.5rem;
+  width: 50%;
+}
+
+.hero-section .hero-text h1 {
+  color: #174D38;
+  font-size: 3rem;
+  font-weight: 700;
+  line-height: 1.2;
+  font-style: italic;
+  margin-bottom: 1.5rem;
+}
+
+.hero-section .hero-text p {
+  color: #202820;
+  font-size: 1.25rem;
+  font-style: normal;
+  margin-bottom: 2rem;
+}
+
+.hero-section .hero-text .search-input-wrapper {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  background: #FFFFFF;
+  padding: 0.5rem 1rem;
+  border-radius: 2rem;
+  box-shadow: 0 0.25rem 0.5rem rgba(0,0,0,0.08);
+  max-width: 480px;
+}
+
+.hero-section .hero-text .search-input-wrapper input {
+  border: none;
+  font-size: 1rem;
+  flex: 1;
+  outline: none;
+  color: #202820;
+}
+
+.hero-section .hero-text .search-input-wrapper button {
+  background: #168542;
+  color: #FFFFFF;
+  border: none;
+  padding: 0 1.5rem;
+  font-size: 0.875rem;
+  font-weight: 550;
+  border-radius: 2rem;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.hero-section .hero-text .search-input-wrapper button:hover {
+  background: #144D35;
+}
+
+/* Reduce default bootstrap search card padding */
+.search-card {
+  background: #FAF8F1;
+  border: 1px solid #e0e0e0;
+  border-radius: 0.75rem;
+  padding: 1.5rem;
+  margin-top: -3rem;
+  position: relative;
+  z-index: 10;
+}
+
+/* Category Cards */
+.category-card {
+  background: #FFFFFF;
+  border: 1px solid #e0e0e0;
+  border-radius: 0.5rem;
+  padding: 1.5rem 1rem;
+  text-align: center;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  height: 100%;
+}
+
+.category-card:hover {
+  transform: translateY(-0.25rem);
+  box-shadow: 0 0.5rem 1rem rgba(22,133,66,0.1);
+}
+
+.category-card .category-icon {
+  width: 4rem;
+  height: 4rem;
+  background: #F3FAF4;
+  border-radius: 0.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 0.75rem;
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+
+.category-card .category-card-title {
+  color: #174D38;
+  font-size: 1rem;
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+
+.category-card .category-card-sub {
+  color: #737373;
+  font-size: 0.8125rem;
+  margin-top: 0.25rem;
+}
+
+/* Categories Section */
+.categories-section {
+  padding: 3rem 0;
+  background: url("../assets/grocery-collection.png") center/cover no-repeat fixed, #FAF8F1;
+}
+
+.categories-section h2 {
+  color: #174D38;
+  font-size: 1.75rem;
+  font-weight: 600;
+  margin-bottom: 1.5rem;
+  font-style: italic;
+}
+
+/* Products Section */
+.products-section {
+  padding: 3rem 0;
+}
+
+.products-section h2 {
+  color: #174D38;
+  font-size: 1.75rem;
+  font-weight: 600;
+  margin-bottom: 1.5rem;
+  font-style: italic;
+}
+
+/* Empty State */
+.empty-state {
+  text-align: center;
+  padding: 4rem 2rem;
+  color: #737373;
+}
+
+.empty-state img {
+  width: 80px;
+  height: 80px;
+  margin: 0 auto 1.5rem;
+  opacity: 0.8;
+}
+
+.empty-state h3 {
+  color: #202820;
+  font-size: 1.25rem;
+  margin-bottom: 0.5rem;
+}
+
+.empty-state p {
+  margin: 0.5rem 0 0;
+}
+
+/* Footer */
+.footer-section {
+  background: #202820;
+  color: #FAF8F1;
+  padding: 2rem 0;
+  margin-top: 4rem;
+}
+
+.footer-section .footer-text {
+  color: #FAF8F1;
+  opacity: 0.9;
+  font-size: 0.875rem;
+}
+
+/* Recipe Inspiration Section */
+.recipe-section {
+  padding: 4rem 0;
+  background: var(--warm-ivory);
+}
+
+.recipe-section .recipe-card {
+  background: var(--white);
+  border: 1px solid var(--grey-border);
+  border-radius: 0.5rem;
+  height: 100%;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.recipe-section .recipe-card:hover {
+  transform: translateY(-0.25rem);
+  box-shadow: 0 0.5rem 1rem rgba(22,133,66,0.1);
+}
+
+.recipe-section .recipe-image {
+  height: 60%;
+  background: var(--light-green-bg);
+  overflow: hidden;
+}
+
+.recipe-section .recipe-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.recipe-section .recipe-body {
+  padding: 1rem;
+}
+
+.recipe-section .recipe-title {
+  color: var(--forest-green);
+  font-size: 0.875rem;
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+
+.recipe-section .recipe-desc {
+  color: var(--muted-grey);
+  font-size: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.recipe-section .recipe-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  color: var(--muted-grey);
+}
+
+.recipe-section .recipe-meta span {
+  font-size: 0.65rem;
+}
+
+/* Auth Required State */
+.auth-required {
+  background: #FAF8F1;
+  border: 1px solid #e0e0e0;
+  border-radius: 0.75rem;
+  padding: 2rem;
+  margin: 2rem 0;
+  text-align: center;
+}
