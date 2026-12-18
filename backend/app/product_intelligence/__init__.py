@@ -1,0 +1,1 @@
+# QuickCart AI Package

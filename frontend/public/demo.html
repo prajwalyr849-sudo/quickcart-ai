@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QuickCart AI - Expo Demo</title>
+  <style>
+    :root {
+      --primary: #2c3e50;
+      --secondary: #3498db;
+      --success: #27ae60;
+      --warning: #f39c12;
+      --danger: #e74c3c;
+      --light: #ecf0f1;
+      --dark: #1a1a2e;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: var(--dark);
+      color: #fff;
+      margin: 0;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    .navbar {
+      background: var(--primary);
+      padding: 1rem 0;
+      margin-bottom: 2rem;
+      position: fixed;
+      width: 100%;
+      top: 0;
+      z-index: 100;
+    }
+
+    .navbar .logo {
+      font-size: 1.5rem;
+      font-weight: bold;
+      color: #fff;
+      text-decoration: none;
+      margin-right: 20px;
+    }
+
+    .navbar .title {
+      color: #fff;
+    }
+
+    .search-box {
+      background: var(--primary);
+      padding: 20px;
+      border-radius: 10px;
+      margin-bottom: 2rem;
+    }
+
+    .search-box h2 {
+      margin-top: 0;
+      color: #fff;
+    }
+
+    .ingredient-input {
+      width: 100%;
+      padding: 10px;
+      font-size: 1rem;
+      border: none;
+      border-radius: 5px;
+      background: #2c2c3e;
+      color: #fff;
+      margin-bottom: 10px;
+    }
+
+    .ingredient-input:focus {
+      outline: none;
+      background: #343450;
+    }
+
+    .btn-search {
+      background: var(--secondary);
+      color: #fff;
+      border: none;
+      padding: 10px 20px;
+      font-size: 1rem;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: opacity 0.3s;
+    }
+
+    .btn-search:hover {
+      opacity: 0.9;
+    }
+
+    .btn-instamart {
+      background: #e5a920;
+      color: #fff;
+      border: none;
+      padding: 10px 20px;
+      font-size: 1rem;
+      border-radius: 5px;
+      cursor: pointer;
+      margin-top: 10px;
+      transition: opacity 0.3s;
+    }
+
+    .btn-instamart:hover {
+      opacity: 0.9;
+    }
+
+    .results-section {
+      background: var(--primary);
+      padding: 20px;
+      border-radius: 10px;
+      margin-bottom: 2rem;
+    }
+
+    .results-section h2 {
+      margin-top: 0;
+    }
+
+    .no-results {
+      background: #2c3e50;
+      padding: 20px;
+      border-radius: 8px;
+      text-align: center;
+      color: #888;
+    }
+
+    .product-card {
+      background: var(--secondary);
+      border: none;
+      border-radius: 8px;
+      margin-bottom: 15px;
+      overflow: hidden;
+      transition: transform 0.2s;
+    }
+
+    .product-card:hover {
+      transform: translateY(-2px);
+    }
+
+    .product-img {
+      width: 100%;
+      height: 150px;
+      background: #333;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #888;
+      font-size: 0.8rem;
+    }
+
+    .product-info {
+      padding: 10px;
+    }
+
+    .product-name {
+      font-weight: bold;
+      font-size: 1rem;
+      margin-bottom: 5px;
+    }
+
+    .product-price {
+      color: var(--success);
+      font-weight: bold;
+    }
+
+    .product-tags .tag {
+      display: inline-block;
+      background: #fff;
+      color: var(--primary);
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-size: 0.7rem;
+      margin: 2px;
+    }
+
+    .add-btn {
+      width: 100%;
+      background: var(--success);
+      color: #fff;
+      border: none;
+      padding: 8px;
+      font-size: 0.8rem;
+      border-radius: 4px;
+      cursor: pointer;
+      margin-top: 5px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 6px;
+      background: #3498db;
+      color: #fff;
+      border-radius: 3px;
+      font-size: 0.7rem;
+      margin: 2px;
+    }
+
+    . basket-summary {
+      background: var(--primary);
+      padding: 20px;
+      border-radius: 10px;
+      margin-top: 20px;
+    }
+
+    .total {
+      font-size: 1.2rem;
+      font-weight: bold;
+      color: var(--success);
+    }
+
+    .footer {
+      text-align: center;
+      padding: 20px;
+      color: #888;
+      font-size: 0.9rem;
+    }
+
+    @media (max-width: 768px) {
+      .product-card .product-img {
+        height: 100px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <a class="navbar" href="#" style="color: #fff; font-size: 1.5rem; font-weight: bold; text-decoration: none;">
+      🛒 QuickCart AI
+    </a>
+  </nav>
+
+  <div class="container">
+    <div class="search-box">
+      <h2>QuickCart AI - Grocery Product Matcher</h2>
+      <p style="color: #ccc; margin-bottom: 1rem;">
+        AI-powered grocery shopping assistant for your college project expo
+      </p>
+
+      <div style="margin-bottom: 1rem;">
+        <input
+          type="text"
+          id="ingredientInput"
+          class="ingredient-input"
+          placeholder="Enter grocery item or ingredient (e.g., milk, rice, onion)..."
+          required
+        />
+        <button class="btn-search" onclick="searchProducts()">
+          Search Products
+        </button>
+        <button class="btn-instamart" onclick="searchInstamart()">
+          Instamart Search
+        </button>
+      </div>
+
+      <div id="errorMsg" style="margin-top: 10px; color: #e74c3c; display: none;"></div>
+    </div>
+
+    <div class="results-section" id="resultsSection" style="display: none;">
+      <h2>Product Matching Results</h2>
+      <div class="products-grid" id="productsGrid"></div>
+
+      <div class="cart-action" style="margin-top: 20px;">
+        <button class="add-btn" onclick="addToBasketAll()">
+          Add All to Basket
+        </button>
+      </div>
+    </div>
+
+    <div class="basket-summary" id="basketSection" style="display: none;">
+      <h2>Shopping Basket</h2>
+      <div style="width: 100%;">
+        <table style="width: 100%; border-collapse: collapse;">
+          <thead>
+            <tr style="color: #fff;">
+              <th style="width: 60%; padding-right: 20px;">Product</th>
+              <th style="text-align: center;">Price</th>
+              <th style="width: 40%; text-align: left;">Qty</th>
+            </tr>
+          </thead>
+          <tbody id="basketTable"></tbody>
+          <tfoot>
+            <tr>
+              <th colspan="2">Total</th>
+              <th></th>
+            </tr>
+            <tr>
+              <th colspan="2"></th>
+              <th style="font-size: 1.2rem; color: var(--success); font-weight: bold;" id="basketTotal">₹0.00</th>
+            </tr>
+          </tfoot>
+        </div>
+      </div>
+
+      <button
+        style="width: 100%; margin-top: 15px; background: var(--secondary);"
+        onclick="window.location.href='basket.html'"
+      >
+        View Full Basket
+      </button>
+    </div>
+
+    <div class="footer">
+      QuickCart AI - College Project Expo Demo | AI/ML Powered Grocery Shopping
+    </div>
+  </div>
+
+  <script>
+    // Check backend health
+    async function checkBackendHealth() {
+      try {
+        const response = await fetch("http://127.0.0.1:8000/health");
+        const data = await response.json();
+        if (data.status === "ok") {
+          console.log("Backend is healthy");
+          return true;
+        }
+      } catch (e) {
+        console.log("Backend not reachable");
+      }
+      return false;
+    }
+
+    // Search products via backend API
+    async function searchProducts() {
+      const input = document.getElementById("ingredientInput");
+      const query = input.value.trim();
+      if (!query) return;
+
+      showLoading(true);
+      hideSections();
+
+      try {
+        const response = await fetch(
+          "http://127.0.0.1:8000/api/v1/products/",
+          {
+            method: "GET",
+            headers: {
+              "Content-Type": "application/json",
+            },
+          }
+        );
+
+        if (!response.ok) {
+          throw new Error("Backend returned error: " + response.status);
+        }
+
+        const data = await response.json();
+        displayProducts(data);
+        showSection("resultsSection");
+      } catch (error) {
+        showError(error.message || "Search failed");
+        showSection("resultsSection"); // Show empty state
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    // Search via Instamart (will fallback to sample catalogue)
+    async function searchInstamart() {
+      const input = document.getElementById("ingredientInput");
+      const query = input.value.trim();
+      if (!query) return;
+
+      showLoading(true);
+      hideSections();
+
+      try {
+        const response = await fetch(
+          "http://127.0.0.1:8000/api/v1/instamart/search",
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ query }),
+          }
+        );
+
+        const data = await response.json();
+
+        if (data.note && data.note.includes("sample")) {
+          // Fallback - show sample products from backend
+          showInstamartFallback(query);
+        } else if (data.results && data.results.length > 0) {
+          displayInstamartResults(data.results);
+        } else {
+          showNoResults();
+        }
+      } catch (error) {
+        console.error("Instamart search error:", error);
+        // Fallback to backend catalogue on error
+        searchProducts();
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    // Display products from backend catalogue
+    function displayProducts(data) {
+      const products = data.products || [];
+      const grid = document.getElementById("productsGrid");
+
+      if (products.length === 0) {
+        showNoResults();
+        return;
+      }
+
+      grid.innerHTML = "";
+
+      products.slice(0, 10).forEach((product) => {
+        const productDiv = document.createElement("div");
+        productDiv.className = "product-card";
+        productDiv.innerHTML = `
+          <div class="product-img">
+            ${product.image ? `<img src="${product.image}" alt="${product.name}" style="max-width: 100%; max-height: 100%;">` : "<div>Product Image</div>"}
+          </div>
+          <div class="product-info">
+            <div class="product-name">${product.name || "Unknown Product"}</div>
+            <div class="product-price">₹${(product.price || 0).toFixed(2)}</div>
+            ${product.tags && product.tags.length > 0
+              ? `<div class="product-tags">
+                  ${product.tags
+                    .slice(0, 3)
+                    .map(
+                      (tag) =>
+                        `<span class="badge">${tag}</span>`
+                    )
+                    .join("")}
+                </div>`
+              : ""
+            }
+          </div>
+          <button class="add-btn" onclick="addProductToBasket(${product.id || 0})">
+            Add to Basket
+          </button>
+        `;
+        grid.appendChild(productDiv);
+      });
+
+      showSection("resultsSection");
+    }
+
+    // Display Instamart results
+    function displayInstamartResults(results) {
+      const grid = document.getElementById("productsGrid");
+      grid.innerHTML = "";
+
+      if (results.length === 0) {
+        showNoResults();
+        return;
+      }
+
+      results.slice(0, 10).forEach((product) => {
+        const productDiv = document.createElement("div");
+        productDiv.className = "product-card";
+        productDiv.innerHTML = `
+          <div class="product-img">
+            ${product.image ? `<img src="${product.image}" alt="${product.name}" style="max-width: 100%; max-height: 100%;">` : "<div>Product Image</div>"}
+          </div>
+          <div class="product-info">
+            <div class="product-name">${product.name || "Unknown Product"}</div>
+            <div class="product-price">₹${(product.price || 0).toFixed(2)}</div>
+            ${product.tags && product.tags.length > 0
+              ? `<div class="product-tags">
+                  ${product.tags
+                    .slice(0, 3)
+                    .map(
+                      (tag) =>
+                        `<span class="badge">${tag}</span>`
+                    )
+                    .join("")}
+                </div>`
+              : ""
+            }
+          </div>
+          <button class="add-btn" onclick="addProductToBasket(${product.id || 0})">
+            Add to Basket
+          </button>
+        `;
+        grid.appendChild(productDiv);
+      });
+
+      showSection("resultsSection");
+    }
+
+    // Instamart fallback to sample catalogue
+    function showInstamartFallback(query) {
+      // Fetch from backend catalogue
+      fetch("http://127.0.0.1:8000/api/v1/products/")
+        .then((response) => response.json())
+        .then((data) => {
+          const products = data.products || [];
+          const matched = products.filter(
+            (p) =>
+              p.name.toLowerCase().includes(query.toLowerCase()) ||
+              (p.tags && p.tags.some((t) => t.toLowerCase().includes(query.toLowerCase())))
+          );
+
+          displayProducts({ products: matched });
+          showSection("resultsSection");
+        })
+        .catch(() => showNoResults());
+    }
+
+    // Add product to basket
+    function addProductToBasket(productId) {
+      // In a full app, this would update basket state
+      showBasketSection();
+      alert(`Product ID ${productId} added to basket (demo mode)`);
+    }
+
+    // Show basket section
+    function showBasketSection() {
+      hideSections();
+      document.getElementById("basketSection").style.display = "block";
+    }
+
+    // Show/hide sections
+    function showSection(sectionId) {
+      document.getElementById("resultsSection").style.display = sectionId === "resultsSection" ? "block" : "none";
+      document.getElementById("basketSection").style.display = "none";
+      document.getElementById("noResults").style.display = "none";
+    }
+
+    function hideSections() {
+      document.getElementById("resultsSection").style.display = "none";
+      document.getElementById("basketSection").style.display = "none";
+      document.getElementById("noResults").style.display = "none";
+    }
+
+    function showError(message) {
+      const errDiv = document.getElementById("errorMsg");
+      errDiv.style.display = "block";
+      errDiv.innerHTML = `<strong>Error:</strong> ${message}`;
+    }
+
+    function showLoading(show) {
+      // In a full app, would show spinner
+    }
+
+    function showNoResults() {
+      hideSections();
+      document.getElementById("noResults").style.display = "block";
+    }
+
+    // Initialize
+    document
+      .getElementById("ingredientInput")
+      .addEventListener("keypress", (e) => {
+        if (e.key === "Enter") searchProducts();
+      });
+
+    // Check backend on load
+    window.addEventListener("load", () => {
+      checkBackendHealth().then((healthy) => {
+        if (!healthy) {
+          showError(
+            "Backend server not running. Start with: python -m uvicorn app.main:port 8000"
+          );
+        }
+      });
+    });
+  </script>
+</body>
+</html>

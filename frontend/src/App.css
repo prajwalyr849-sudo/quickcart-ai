@@ -1,0 +1,73 @@
+* { box-sizing: border-box; }
+:root {
+  --primary: #15803d;
+  --primary-dark: #14532d;
+  --fresh: #22c55e;
+  --dark: #14532d;
+  --charcoal: #171c19;
+  --grey: #647067;
+  --border: #dde6de;
+  --light: #f2f8f3;
+  --cream: #f8faf5;
+  font-family: Inter, "Segoe UI", Arial, sans-serif;
+  color: var(--charcoal);
+  background: #fff;
+  font-synthesis: none;
+}
+body { margin: 0; min-width: 0; background: #fff; -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-decoration: none; }
+button, input, textarea { font: inherit; }
+button { cursor: pointer; }
+.site-header { position: sticky; top: 0; z-index: 50; background: rgba(255,255,255,.94); border-bottom: 1px solid rgba(221,230,222,.85); backdrop-filter: blur(18px); }
+.nav-shell { max-width: 1240px; height: 72px; margin: 0 auto; padding: 0 24px; display: flex; align-items: center; gap: 28px; }
+.brand { display: inline-flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 750; white-space: nowrap; }
+.brand b { color: var(--primary); }
+.brand-mark { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; color: white; background: var(--primary); font-size: 13px; letter-spacing: -.5px; }
+.nav-links { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.nav-links a { position: relative; padding: 12px 10px; color: #4c554f; font-size: 14px; font-weight: 700; border-radius: 8px; }
+.nav-links a.active::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 4px; height: 2px; border-radius: 2px; background: var(--fresh); }
+.nav-links a:hover, .nav-links a.active { color: var(--primary); background: var(--light); }
+.nav-actions { display: flex; align-items: center; gap: 8px; }
+.nav-icon { width: 42px; height: 42px; border: 1px solid var(--border); border-radius: 50%; background: white; color: var(--charcoal); display: grid; place-items: center; }
+.basket-link { height: 44px; display: flex; align-items: center; gap: 7px; border: 1px solid var(--border); border-radius: 12px; padding: 0 10px 0 12px; font-size: 14px; font-weight: 700; box-shadow: 0 5px 16px rgba(20,83,45,.06); }
+.basket-link b { min-width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--primary); color: white; font-size: 12px; }
+.signin-link { height: 42px; display: inline-flex; align-items: center; border: 1px solid var(--border); border-radius: 10px; padding: 0 12px; color: var(--primary); font-size: 13px; font-weight: 800; }
+.menu-toggle { display: none; }
+.global-search { max-width: 1240px; margin: 0 auto 14px; padding: 0 24px 10px; display: flex; align-items: center; gap: 10px; }
+.global-search input { flex: 1; height: 46px; border: 1px solid var(--border); border-radius: 10px; padding: 0 14px; outline: none; box-shadow: 0 8px 24px rgba(20,83,45,.05); }
+.global-search input:focus { border-color: var(--primary); }
+.global-search button { height: 46px; border: 0; border-radius: 8px; background: var(--primary); color: white; padding: 0 18px; font-weight: 700; }
+main { min-height: calc(100vh - 76px); }
+@media (max-width: 900px) {
+  .nav-shell { height: 68px; }
+  .menu-toggle { display: grid; margin-left: auto; }
+  .nav-links { display: none; position: absolute; left: 16px; right: 16px; top: 64px; margin: 0; padding: 10px; background: white; border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 14px 40px rgba(32,40,32,.12); }
+  .nav-links.open { display: grid; }
+  .nav-links a { padding: 12px; }
+  .nav-actions { margin-left: 0; }
+  .basket-link span { display: none; }
+  .basket-link { border: 0; padding: 0; height: 42px; }
+}
+@media (max-width: 520px) {
+  .nav-shell { padding: 0 14px; gap: 8px; }
+  .brand { font-size: 17px; }
+  .brand-mark { width: 38px; height: 38px; }
+  .nav-actions { gap: 2px; }
+  .nav-icon { width: 38px; height: 38px; }
+  .global-search { padding: 0 14px 12px; }
+}
+
+.logo-img {
+  height: 46px;
+  width: auto;
+  max-width: 180px;
+  display: block;
+  object-fit: contain;
+}
+
+@media (max-width: 640px) {
+  .logo-img {
+    height: 38px;
+    max-width: 140px;
+  }
+}

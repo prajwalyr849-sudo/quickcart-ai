@@ -1,0 +1,48 @@
+.about-page { overflow: hidden; background: #fff; }
+.about-hero { max-width: 1192px; margin: 0 auto; min-height: 420px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 64px 24px; }
+.about-hero h1 { max-width: 820px; margin: 14px 0 18px; font-size: clamp(44px,6vw,72px); line-height: 1; letter-spacing: -.055em; }
+.about-hero h2 { max-width: 820px; margin: 0 0 14px; color: #15803d; font-size: clamp(24px,4vw,38px); line-height: 1.1; letter-spacing: -.04em; }
+.about-hero p { max-width: 760px; color: #647067; font-size: 18px; line-height: 1.75; }
+.mission-section { max-width: 1192px; margin: 0 auto 78px; display: grid; grid-template-columns: 46% 54%; gap: 48px; align-items: end; border: 1px solid #dde6de; border-radius: 20px; padding: 42px; background: #f8faf5; }
+.mission-section h2 { margin: 8px 0 0; font-size: clamp(30px,4vw,46px); line-height: 1.08; letter-spacing: -.04em; }
+.mission-section p { color: #647067; line-height: 1.75; }
+.team-section { max-width: 1192px; margin: 0 auto; padding: 32px 24px 78px; }
+.team-section .section-heading p { color: #647067; }
+.team-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 14px; }
+.team-card { min-height: 280px; border: 1px solid #dde6de; border-radius: 16px; padding: 24px; background: #fff; transition: transform .22s, box-shadow .22s; }
+.team-card:hover { transform: translateY(-5px); box-shadow: 0 18px 38px rgba(20,83,45,.10); }
+.team-avatar { width: 64px; height: 64px; display: grid; place-items: center; border-radius: 50%; background: #edf7ef; color: #14532d; font-size: 18px; font-weight: 900; }
+.team-card h3 { margin: 18px 0 6px; font-size: 18px; }
+.team-card strong { color: #15803d; font-size: 12px; line-height: 1.4; }
+.team-card p { color: #647067; line-height: 1.65; font-size: 13px; }
+.technology-section { max-width: 1192px; margin: 0 auto; padding: 70px 24px; }
+.faculty-section { max-width: 1192px; margin: 0 auto 78px; padding: 0 24px; }
+.faculty-card { margin-top: 12px; display: flex; align-items: center; gap: 16px; border: 1px solid #dde6de; border-radius: 16px; padding: 24px; background: #f8faf5; }
+.faculty-card h2 { margin: 0 0 6px; font-size: 20px; }
+.faculty-card p { margin: 0; color: #647067; }
+.technology-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.technology-grid article { min-height: 78px; display: grid; grid-template-columns: 42px 1fr auto; align-items: center; gap: 12px; border: 1px solid #dde6de; border-radius: 12px; padding: 12px 14px; }
+.technology-grid article > svg { color: #15803d; }
+.technology-grid article div { display: flex; flex-direction: column; }
+.technology-grid article span { color: #647067; font-size: 11px; margin-top: 3px; }
+.technology-grid small { border-radius: 999px; padding: 5px 8px; font-size: 9px; font-weight: 900; }
+.technology-grid small.implemented { background: #e5f6ea; color: #14532d; }
+.technology-grid small.planned { background: #fff2ce; color: #7a5b12; }
+.vision-section { max-width: 1192px; margin: 24px auto 78px; border-radius: 20px; padding: 48px; background: #14532d; color: #fff; }
+.vision-section h2 { max-width: 760px; margin: 10px 0 14px; font-size: clamp(34px,5vw,54px); line-height: 1.05; letter-spacing: -.045em; }
+.vision-section p { max-width: 760px; color: #d4e6d8; line-height: 1.75; }
+@media (max-width: 900px) {
+  .team-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 760px) {
+  .about-hero { min-height: auto; padding: 48px 20px; }
+  .mission-section { grid-template-columns: 1fr; gap: 18px; margin: 0 20px 56px; padding: 28px 24px; }
+  .team-section, .technology-section { padding: 56px 20px; }
+  .technology-grid { grid-template-columns: 1fr; }
+  .vision-section { margin: 24px 20px 56px; padding: 32px 24px; }
+}
+@media (max-width: 520px) {
+  .team-grid { grid-template-columns: 1fr; }
+  .technology-grid article { grid-template-columns: 38px 1fr; }
+  .technology-grid small { grid-column: 2; justify-self: start; }
+}
