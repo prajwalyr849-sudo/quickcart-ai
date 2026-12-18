@@ -1,0 +1,9 @@
+{
+  "item_name": "Rice",
+  "required_quantity": 2,
+  "required_unit": "kg",
+  "pantry_quantity": 500,
+  "pantry_unit": "g",
+  "pack_quantity": 1,
+  "pack_unit": "kg"
+}
