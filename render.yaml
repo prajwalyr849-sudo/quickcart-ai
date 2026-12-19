@@ -5,6 +5,7 @@ services:
   - type: web
     name: quickcart-ai-backend
     runtime: python
+    plan: free
     branch: main
     rootDir: backend
     buildCommand: pip install -r requirements.txt
