@@ -494,4 +494,4 @@ When contributing:
 
 ## License Status
 
-This repository is distributed under the **ISC License**. See `LICENSE` for the full license text.
+This repository is distributed under the **MIT License**. See `LICENSE` for the full license text.
