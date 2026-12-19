@@ -1,12 +1,66 @@
-.ask-page { max-width: 1240px; margin: 0 auto; padding: 16px 24px 80px; }
+/* QuickCart AI — Ask QuickCart page
+   Follows the shared emerald / ivory / charcoal design system. */
 
-.ask-heading { margin: 20px 0 24px; align-items: center; }
-.ask-heading h1 { font-size: clamp(30px, 4vw, 44px); letter-spacing: -.04em; margin: 7px 0 0; }
-.reset-button { min-height: 44px; font-size: 13px; }
+.ask-page { max-width: 1240px; margin: 0 auto; padding: 16px 24px 80px; color: var(--charcoal, #171c19); }
 
-.ask-layout { display: grid; grid-template-columns: 1fr 340px; gap: 20px; align-items: start; }
+.ask-page .spin { animation: askSpin .8s linear infinite; }
+@keyframes askSpin { to { transform: rotate(360deg); } }
 
-.ask-chat { min-height: 560px; display: flex; flex-direction: column; }
+/* ---------------------------------------------------------------------------
+   Demo status banner
+   --------------------------------------------------------------------------- */
+
+.ask-demo-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 18px;
+  padding: 10px 14px;
+  border: 1px solid #d7e8da;
+  border-radius: 12px;
+  background: #f2f8f3;
+  color: #3d4e43;
+}
+
+.ask-demo-banner__icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: #dcebdd;
+  color: #15803d;
+}
+
+.ask-demo-banner__text {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  letter-spacing: .005em;
+}
+
+.ask-demo-banner__text strong {
+  color: #14532d;
+  font-weight: 800;
+  letter-spacing: .04em;
+}
+
+/* ---------------------------------------------------------------------------
+   Page heading
+   --------------------------------------------------------------------------- */
+
+.ask-heading { margin: 18px 0 22px; align-items: center; gap: 16px; }
+.ask-heading h1 { font-size: clamp(30px, 4vw, 44px); letter-spacing: -.04em; margin: 7px 0 0; line-height: 1.08; }
+.reset-button { min-height: 44px; font-size: 13px; flex-shrink: 0; }
+
+/* ---------------------------------------------------------------------------
+   Layout
+   --------------------------------------------------------------------------- */
+
+.ask-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
+
+.ask-chat { min-width: 0; min-height: 560px; display: flex; flex-direction: column; }
 
 .ask-message-list { display: flex; flex-direction: column; gap: 16px; }
 
@@ -38,6 +92,10 @@
 .assistant-safety h3 { display: flex; align-items: center; gap: 6px; }
 .assistant-safety li { color: #3d4e43; }
 
+/* ---------------------------------------------------------------------------
+   Recommendations
+   --------------------------------------------------------------------------- */
+
 .recommendation-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .recommendation-card { display: flex; gap: 12px; border: 1px solid #dde6de; border-radius: 12px; background: #fff; padding: 12px; }
 .recommendation-image { position: relative; flex-shrink: 0; width: 96px; height: 96px; border-radius: 10px; overflow: hidden; background: #f2f8f3; display: grid; place-items: center; color: #15803d; }
@@ -54,46 +112,303 @@
 .recommendation-meta { display: flex; align-items: center; gap: 8px; margin-top: auto; padding-top: 8px; font-weight: 900; font-size: 13px; }
 .suggested-qty { font-size: 10px; font-weight: 700; background: #edf7ef; color: #14532d; padding: 2px 7px; border-radius: 999px; }
 .out-of-stock { font-size: 11px; color: #9b4b46; font-weight: 700; }
-.add-to-basket { margin-top: 8px; min-height: 34px; border: 0; border-radius: 8px; background: #15803d; color: #fff; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; font-weight: 900; }
+.add-to-basket { margin-top: 8px; min-height: 34px; border: 0; border-radius: 8px; background: #15803d; color: #fff; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; font-weight: 900; transition: var(--qc-transition, all .2s ease); }
 .add-to-basket:hover:not(:disabled) { background: #14532d; }
 .add-to-basket:disabled { opacity: .7; cursor: default; background: #dcebdd; color: #14532d; }
 
-.assistant-total { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; padding-top: 12px; border-top: 1px solid #dde6de; font-size: 14px; }
-.assistant-total strong { color: #14532d; font-size: 18px; }
+.assistant-total { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 16px; padding-top: 12px; border-top: 1px solid #dde6de; font-size: 14px; }
+.assistant-total strong { color: #14532d; font-size: 18px; white-space: nowrap; }
 
 .ask-error { margin-top: 12px; display: flex; align-items: center; gap: 8px; background: #fee2e2; color: #9b4b46; border: 1px solid #fca5a5; border-radius: 10px; padding: 10px 14px; font-size: 13px; }
 
+/* ---------------------------------------------------------------------------
+   Composer
+   --------------------------------------------------------------------------- */
+
 .ask-composer { margin-top: 16px; }
-.ask-composer textarea { width: 100%; resize: vertical; min-height: 64px; max-height: 200px; border: 1px solid #dde6de; border-radius: 12px; padding: 12px 14px; font-size: 14px; outline: none; background: #fff; }
+.ask-composer textarea { width: 100%; resize: vertical; min-height: 64px; max-height: 200px; border: 1px solid #dde6de; border-radius: 12px; padding: 12px 14px; font-size: 14px; outline: none; background: #fff; color: #171c19; line-height: 1.5; transition: border-color .2s ease, box-shadow .2s ease; }
 .ask-composer textarea:focus { border-color: #15803d; box-shadow: 0 0 0 3px rgba(21,128,61,.12); }
-.ask-composer button { margin-top: 8px; width: 100%; min-height: 46px; border: 0; border-radius: 10px; background: #15803d; color: #fff; font-size: 14px; font-weight: 900; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.ask-composer button { margin-top: 8px; width: 100%; min-height: 46px; border: 0; border-radius: 10px; background: #15803d; color: #fff; font-size: 14px; font-weight: 900; display: flex; align-items: center; justify-content: center; gap: 8px; transition: var(--qc-transition, all .2s ease); }
+.ask-composer button:hover:not(:disabled) { background: #14532d; }
 .ask-composer button:disabled { opacity: .6; cursor: not-allowed; }
 .ask-composer-hint { margin: 6px 0 0; font-size: 11px; color: #647067; text-align: center; }
 
-.ask-empty { text-align: center; padding: 40px 20px; }
-.ask-empty-icon { width: 72px; height: 72px; border-radius: 50%; background: #edf7ef; color: #15803d; display: grid; place-items: center; margin: 0 auto 16px; }
-.ask-empty h2 { margin: 0 0 6px; font-size: 22px; }
-.ask-empty p { margin: 0 0 20px; color: #647067; font-size: 14px; }
-.ask-examples { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: left; }
-.ask-examples button { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; border: 1px solid #dde6de; background: #fff; border-radius: 10px; padding: 12px 14px; font-size: 12px; line-height: 1.45; color: #3d4e43; }
-.ask-examples button:hover { border-color: #15803d; background: #f2f8f3; }
+/* ---------------------------------------------------------------------------
+   Welcome / empty state
+   --------------------------------------------------------------------------- */
 
-.ask-sidebar { position: sticky; top: 88px; background: #fff; border: 1px solid #dde6de; border-radius: 16px; padding: 18px; }
-.ask-sidebar h2 { margin: 0 0 12px; font-size: 15px; display: flex; align-items: center; gap: 8px; }
-.ask-sidebar-empty { text-align: center; color: #647067; font-size: 12px; padding: 24px 10px; }
+.ask-empty { display: flex; flex-direction: column; align-items: center; padding: 18px 8px 12px; text-align: center; }
+
+.ask-empty-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(156px, 60vw);
+  height: 94px;
+  margin: 0 auto 16px;
+  padding: 14px 18px;
+  border: 1px solid #d7e8da;
+  border-radius: 24px;
+  background: linear-gradient(180deg, #f4fbf6, #e9f6ed);
+  box-shadow: 0 10px 24px rgba(20, 83, 45, .08);
+  overflow: hidden;
+}
+
+.ask-empty-logo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.ask-empty h2 {
+  margin: 0 0 8px;
+  color: #171c19;
+  font-size: clamp(24px, 3vw, 30px);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -.035em;
+}
+
+.ask-empty > p {
+  max-width: 500px;
+  margin: 0 auto 22px;
+  color: #647067;
+  font-size: 14.5px;
+  line-height: 1.65;
+}
+
+.ask-examples { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; width: 100%; text-align: left; }
+
+.ask-example-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 14px;
+  border: 1px solid #dde6de;
+  border-radius: 14px;
+  background: #fff;
+  color: #3d4e43;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(20, 83, 45, .03);
+  transition: var(--qc-transition, all .2s ease);
+}
+
+.ask-example-card__body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+
+.ask-example-card strong {
+  display: block;
+  color: #171c19;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.3;
+  transition: color .2s ease;
+}
+
+.ask-example-card .example-hint {
+  display: block;
+  margin: 0;
+  color: #647067;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.ask-example-card__arrow {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #f2f8f3;
+  color: #15803d;
+  transition: var(--qc-transition, all .2s ease);
+}
+
+.ask-example-card:hover {
+  border-color: #9cc9a8;
+  background: #f2f8f3;
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px rgba(20, 83, 45, .1);
+}
+
+.ask-example-card:hover strong { color: #14532d; }
+
+.ask-example-card:hover .ask-example-card__arrow {
+  background: #15803d;
+  color: #fff;
+  transform: translateX(2px);
+}
+
+.ask-example-card:active { transform: translateY(0); }
+
+.ask-example-card:focus-visible {
+  outline: 2px solid #15803d;
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------------------
+   Basket sidebar
+   --------------------------------------------------------------------------- */
+
+.ask-sidebar {
+  position: sticky;
+  top: 88px;
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid #dde6de;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(20, 83, 45, .05);
+}
+
+.ask-sidebar__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #eef2ee;
+}
+
+.ask-sidebar h2 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #171c19;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -.01em;
+}
+
+.ask-sidebar h2 svg { color: #15803d; }
+
+.ask-sidebar__count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid #cfe6d5;
+  border-radius: 999px;
+  background: #edf7ef;
+  color: #14532d;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.ask-sidebar-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 22px 12px 18px;
+  border: 1px dashed #dde6de;
+  border-radius: 12px;
+  background: #f8faf5;
+  color: #647067;
+  font-size: 12.5px;
+  line-height: 1.55;
+  text-align: center;
+}
+
+.ask-sidebar-empty__icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #edf7ef;
+  color: #15803d;
+}
+
+.ask-sidebar-empty p { margin: 0; }
+
 .ask-sidebar-list { list-style: none; margin: 0; padding: 0; }
-.ask-sidebar-list li { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; padding: 8px 0; border-bottom: 1px solid #eef2ee; }
-.ask-sidebar-list li span { color: #3d4e43; }
-.ask-sidebar-total { display: flex; justify-content: space-between; margin-top: 12px; padding-top: 12px; border-top: 1px solid #dde6de; font-size: 13px; }
-.ask-sidebar-total strong { color: #14532d; font-size: 18px; }
+
+.ask-sidebar-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid #eef2ee;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.ask-sidebar-list li:last-child { border-bottom: 0; padding-bottom: 4px; }
+
+.ask-sidebar-item__name {
+  min-width: 0;
+  color: #26312a;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ask-sidebar-item__price {
+  flex-shrink: 0;
+  color: #14532d;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.ask-sidebar-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px solid #dde6de;
+  color: #3d4e43;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ask-sidebar-total strong {
+  color: #14532d;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -.02em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------------------------------------------------
+   Responsive
+   --------------------------------------------------------------------------- */
 
 @media (max-width: 900px) {
-  .ask-layout { grid-template-columns: 1fr; }
+  .ask-layout { grid-template-columns: 1fr; gap: 18px; }
+  .ask-chat { min-height: 0; }
   .ask-sidebar { position: static; }
+  .ask-examples { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+@media (max-width: 700px) {
+  .ask-heading { flex-direction: column; align-items: flex-start; gap: 12px; margin: 14px 0 18px; }
+  .ask-heading h1 { font-size: clamp(28px, 7.5vw, 38px); }
+}
+
 @media (max-width: 560px) {
   .ask-page { padding: 12px 14px 60px; }
-  .ask-examples { grid-template-columns: 1fr; }
+  .ask-demo-banner { align-items: flex-start; padding: 10px 12px; gap: 8px; }
+  .ask-demo-banner__text { font-size: 12px; }
+  .ask-empty { padding: 12px 0 8px; }
+  .ask-empty-icon { width: 136px; height: 84px; margin-bottom: 14px; padding: 12px 16px; border-radius: 20px; }
+  .ask-empty > p { margin-bottom: 18px; font-size: 14px; }
+  .ask-examples { grid-template-columns: 1fr; gap: 10px; }
+  .ask-example-card { padding: 13px; }
+  .ask-sidebar { padding: 14px; }
   .recommendation-grid { grid-template-columns: 1fr; }
   .recommendation-card { flex-direction: column; }
   .recommendation-image { width: 100%; height: 140px; }

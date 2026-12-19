@@ -13,9 +13,12 @@ import type {
 } from "../lib/basketTypes";
 import {
   basketResponseToPlanned,
+  consumptionCostCents,
   formatMoneyCents,
   formatMoneyString,
   makePlannedBasketControls,
+  remainingQuantity,
+  remainingValueCents,
 } from "../lib/basketLogic";
 import { BasketApiError, buildBasketRequest, fetchRecipes, planBasket } from "../lib/basketApi";
 
@@ -69,6 +72,7 @@ export default function BasketPlan() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
+  const [restaurantPrice, setRestaurantPrice] = useState<number | null>(null);
   const addItem = useBasketStore((state) => state.addItem);
 
   const tick = useCallback(() => setVersion((v) => v + 1), []);
@@ -121,8 +125,7 @@ export default function BasketPlan() {
       const request: BasketPlanRequest = buildBasketRequest(selections, enableSubstitutions, recipes);
       const response = await planBasket(request);
       const plannedBasket = basketResponseToPlanned(response);
-      const controls = makePlannedBasketControls(plannedBasket);
-      setPlanned(controls);
+      setPlanned(plannedBasket);
       setVersion((v) => v + 1);
     } catch (err) {
       setError(
@@ -166,6 +169,34 @@ export default function BasketPlan() {
     : [];
 
   const totals = planned ? planned.summaryTotals() : null;
+
+  // Cost breakdown: full pack purchase vs actual recipe consumption.
+  const fullPackCostCents = totals?.estimatedTotalCents ?? 0;
+  let consumptionCostCentsTotal = 0;
+  let estimableLineCount = 0;
+  for (const req of current?.requirements ?? []) {
+    const consumed = consumptionCostCents(req);
+    if (consumed != null) {
+      consumptionCostCentsTotal += consumed;
+      estimableLineCount += 1;
+    }
+  }
+  const remainingValueCentsTotal = fullPackCostCents - consumptionCostCentsTotal;
+
+  const restaurantCents = restaurantPrice != null ? Math.round(restaurantPrice * 100) : null;
+  let comparison: "cheaper" | "more_expensive" | "equal" | null = null;
+  let savingsCents = 0;
+  if (restaurantCents != null) {
+    if (consumptionCostCentsTotal < restaurantCents) comparison = "cheaper";
+    else if (consumptionCostCentsTotal > restaurantCents) comparison = "more_expensive";
+    else comparison = "equal";
+    savingsCents = restaurantCents - consumptionCostCentsTotal;
+  }
+
+  const handleRestaurantPriceChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const value = Number(event.target.value);
+    setRestaurantPrice(Number.isFinite(value) && value >= 0 ? value : null);
+  };
 
   if (recipesLoading && recipes.length === 0) {
     return (
@@ -294,6 +325,117 @@ export default function BasketPlan() {
 
           <p className="estimate-note"><ShieldAlert size={14} /> {API_NOTE}</p>
 
+          {current.requirements.length > 0 && (
+            <>
+              <section className="cost-breakdown">
+                <h2>Cost breakdown</h2>
+                <p>
+                  The full grocery purchase buys whole packs. Only a portion is consumed by this
+                  recipe; the rest stays in your pantry for future meals.
+                </p>
+                <div className="cost-grid">
+                  <div className="cost-card full">
+                    <span className="label">Full grocery purchase</span>
+                    <strong>{formatMoneyCents(fullPackCostCents)}</strong>
+                    <span className="note">Whole packs bought today</span>
+                  </div>
+                  <div className="cost-card consume">
+                    <span className="label">Recipe consumption cost</span>
+                    <strong>{formatMoneyCents(consumptionCostCentsTotal)}</strong>
+                    <span className="note">
+                      Portion this recipe consumes ({estimableLineCount} of{" "}
+                      {current.requirements.length} priced lines)
+                    </span>
+                  </div>
+                  <div className="cost-card remaining">
+                    <span className="label">Remaining grocery value</span>
+                    <strong>{formatMoneyCents(remainingValueCentsTotal)}</strong>
+                    <span className="note">Leftovers for future meals</span>
+                  </div>
+                </div>
+              </section>
+
+              <section className="eatout-comparison">
+                <h2>Cook at Home vs Eat Out</h2>
+                <div className="eatout-input">
+                  <label htmlFor="restaurant-price">
+                    Restaurant estimate for this meal
+                  </label>
+                  <div className="price-input-wrap">
+                    <span>₹</span>
+                    <input
+                      id="restaurant-price"
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={restaurantPrice ?? ""}
+                      onChange={handleRestaurantPriceChange}
+                      placeholder="e.g. 150"
+                      aria-label="Restaurant price in rupees"
+                    />
+                  </div>
+                  <p className="eatout-hint">
+                    Enter what a restaurant would charge for the same meal (for example ₹150 for two
+                    people).
+                  </p>
+                </div>
+
+                {restaurantPrice != null && (
+                  <div className="eatout-result">
+                    {comparison === "cheaper" && (
+                      <div className="result cheaper">
+                        <strong>Cooking at home is cheaper for this meal.</strong>{" "}
+                        The ingredients this recipe consumes cost{" "}
+                        {formatMoneyCents(consumptionCostCentsTotal)} versus ₹{restaurantPrice}
+                        eating out — you save {formatMoneyCents(savingsCents)} on the food you
+                        actually eat.
+                      </div>
+                    )}
+                    {comparison === "more_expensive" && (
+                      <div className="result more_expensive">
+                        <strong>Eating out is cheaper for this meal.</strong>{" "}
+                        ₹{restaurantPrice} eating out versus{" "}
+                        {formatMoneyCents(consumptionCostCentsTotal)} of ingredients this recipe
+                        consumes. The remaining {formatMoneyCents(remainingValueCentsTotal)} of
+                        groceries is available for future meals.
+                      </div>
+                    )}
+                    {comparison === "equal" && (
+                      <div className="result equal">
+                        The cost of ingredients this recipe consumes
+                        ({formatMoneyCents(consumptionCostCentsTotal)}) matches the restaurant
+                        price of ₹{restaurantPrice}.
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="eatout-explanation">
+                  <h3>How to read this comparison</h3>
+                  <ul>
+                    <li>
+                      The full grocery purchase ({formatMoneyCents(fullPackCostCents)}) may cost
+                      more upfront than eating out, because you buy whole packs.
+                    </li>
+                    <li>
+                      Only a portion of those groceries is consumed in this recipe — the
+                      consumption cost is {formatMoneyCents(consumptionCostCentsTotal)}.
+                    </li>
+                    <li>
+                      The remaining {formatMoneyCents(
+                        remainingValueCentsTotal,
+                      )} of ingredients is available for future meals.
+                    </li>
+                    <li>
+                      QuickCart AI only says cooking at home is cheaper when the calculated
+                      consumption cost supports that conclusion.
+                    </li>
+                  </ul>
+                </div>
+              </section>
+            </>
+          )}
+
           <section className="results">
             <h2 className="results-heading">Consolidated ingredients</h2>
 
@@ -362,6 +504,7 @@ export default function BasketPlan() {
     const packs = r.packs_needed ?? null;
     const canAdd = r.line_total_cents !== null && decision !== "rejected" && packs !== null && packs > 0 && !!effectiveProduct;
     const sourceNames = r.source_recipes.map((s) => s.recipe_name).join(", ");
+    const remQty = remainingQuantity(r);
 
     return (
       <article className={`line-item ${r.status}${decision === "approved" ? " approved" : ""}${decision === "rejected" ? " rejected" : ""}`} key={r.ingredient_id}>
@@ -376,6 +519,9 @@ export default function BasketPlan() {
               <>
                 <span> &middot; Buy {packs} pack{packs === 1 ? "" : "s"} ({formatQty(r.purchase_quantity ?? 0, r.purchase_unit ?? "")})</span>
                 <span> &middot; Pack {effectiveProduct.pack_size}</span>
+                {remQty != null && remQty > 0 && (
+                  <span> &middot; Remaining: {formatQty(remQty, r.purchase_unit ?? r.required_unit)} for future meals</span>
+                )}
               </>
             )}
             <span> &middot; {linePrice}</span>

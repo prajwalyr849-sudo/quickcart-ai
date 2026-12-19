@@ -90,7 +90,7 @@ interface SectionHeaderProps {
 
 export function SectionHeader({ kicker, title, description, centered = false, action }: SectionHeaderProps) {
   return (
-    <div className={["qc-section-header", centered ? "qc-section-header--centered" : ""]}>
+    <div className={["qc-section-header", centered ? "qc-section-header--centered" : ""].join(" ")}>
       <div className="qc-section-header__text">
         {kicker && <span className="qc-kicker">{kicker}</span>}
         {title && <h2 className="qc-heading">{title}</h2>}

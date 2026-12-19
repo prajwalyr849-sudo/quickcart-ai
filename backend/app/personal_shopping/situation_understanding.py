@@ -81,10 +81,47 @@ BUDGET_PATTERNS = [
     r"maximum\s+₹?\s*([\d,]+)",
 ]
 
-#: Destination patterns (Indian cities commonly referenced)
-DESTINATION_PATTERNS = [
-    r"(?:to|in|at|visiting|going to|trip to)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)",
+#: Stop words that must not be mistaken for a destination name.
+_DESTINATION_STOPWORDS = {
+    "to", "in", "at", "go", "going", "come", "coming", "visit", "visiting",
+    "travel", "trip", "fly", "drive",
+}
+
+#: Trailing words that are not part of a place name.
+_DESTINATION_TRAILING_DROP = {
+    "next", "the", "a", "an", "for", "with", "from", "on", "is", "are",
+    "was", "were", "this", "that", "to", "trip",
+}
+
+#: Words that signal a travel context beyond a bare preposition.
+_TRAVEL_CONTEXT_WORDS = [
+    "go", "going", "went", "visit", "visiting", "trip", "travel", "traveling",
+    "travelling", "vacation", "holiday", "flight", "train", "hotel", "stay",
+    "journey", "tour", "tourism",
 ]
+
+#: Destination prefix patterns, longest first so multi-word prefixes win.
+_DESTINATION_PREFIX_RE = re.compile(
+    r"(?:going to|trip to|travel to|fly to|drive to|visiting|to|in|at)\s+",
+    flags=re.IGNORECASE,
+)
+_DESTINATION_CAPTURE_RE = re.compile(r"([A-Za-z]+(?:\s+[A-Za-z]+)?)")
+
+#: Destination patterns (kept for backward compatibility)
+DESTINATION_PATTERNS = [
+    r"(?:to|in|at|visiting|going to|trip to|travel to|fly to|drive to)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)",
+]
+
+#: Trip purpose keywords mapped to a normalized purpose label
+TRIP_PURPOSE_KEYWORDS: dict[str, list[str]] = {
+    "beach": ["beach", "coastal", "sea shore", "islands"],
+    "business": ["business", "work trip", "conference", "meeting"],
+    "leisure": ["leisure", "relaxation", "relax"],
+    "adventure": ["trek", "trekking", "hike", "hiking", "adventure", "camping"],
+    "honeymoon": ["honeymoon"],
+    "pilgrimage": ["pilgrimage", "temple"],
+    "vacation": ["vacation", "holiday"],
+}
 
 
 def _extract_number(text: str, word_map: dict[str, int]) -> Optional[int]:
@@ -114,6 +151,8 @@ def classify_category(text: str) -> str:
     """Classify the user's intent into one of the supported categories.
 
     Uses keyword matching with fallbacks. Returns "daily_essentials" as default.
+    A query that only names a destination (e.g. "going to Paris") is still
+    recognized as travel.
     """
     text_lower = text.lower()
     best_category = "daily_essentials"
@@ -124,6 +163,16 @@ def classify_category(text: str) -> str:
         if score > best_score:
             best_score = score
             best_category = category
+
+    # Destination-only queries are travel intent even when no travel keyword
+    # is present (e.g. "I am planning to go to Goa"), but only when a travel
+    # context word is also present so "buy milk to cook" is not misclassified.
+    if best_score == 0:
+        destination = extract_destination(text)
+        if destination and any(
+            _keyword_matches(kw, text_lower) for kw in _TRAVEL_CONTEXT_WORDS
+        ):
+            return "travel"
 
     return best_category
 
@@ -180,11 +229,43 @@ def extract_budget(text: str) -> Optional[float]:
 
 
 def extract_destination(text: str) -> Optional[str]:
-    """Extract destination place name from the text."""
-    for pattern in DESTINATION_PATTERNS:
-        match = re.search(pattern, text)
-        if match:
-            return match.group(1).strip()
+    """Extract destination place name from the text.
+
+    Matches destination-like proper nouns after travel prepositions
+    (to, in, at, visiting, going to, trip to, ...). Prefix matching is
+    case-insensitive; multi-word prefixes are tried before single-word ones
+    so "to go" is not mistaken for a destination. Stop words (to, in, go,
+    ...) are never returned as destinations.
+    """
+    for match in _DESTINATION_PREFIX_RE.finditer(text):
+        after = text[match.end():]
+        capture = _DESTINATION_CAPTURE_RE.match(after)
+        if not capture:
+            continue
+        candidate = capture.group(1).strip()
+        # Drop trailing non-place words ("Paris next week" -> "Paris")
+        words = candidate.split()
+        while words and words[-1].lower() in _DESTINATION_TRAILING_DROP:
+            words.pop()
+        candidate = " ".join(words)
+        candidate = candidate.title()
+        if not candidate or candidate.lower() in _DESTINATION_STOPWORDS:
+            continue
+        return candidate
+    return None
+
+
+def extract_trip_purpose(text: str) -> Optional[str]:
+    """Extract the trip purpose from the text.
+
+    Returns a normalized purpose label (e.g. "beach", "business",
+    "vacation") or None when no purpose keyword is present.
+    """
+    text_lower = text.lower()
+    for purpose, keywords in TRIP_PURPOSE_KEYWORDS.items():
+        for keyword in keywords:
+            if _keyword_matches(keyword, text_lower):
+                return purpose
     return None
 
 
@@ -233,14 +314,17 @@ def understand_situation(text: str) -> dict:
     duration = extract_duration(text_stripped)
     people = extract_people(text_stripped)
     budget = extract_budget(text_stripped)
-    destination = extract_destination(text_stripped)
+    # Destination is travel-specific; leave it unset for non-travel intents.
+    destination = extract_destination(text_stripped) if category == "travel" else None
+    trip_purpose = extract_trip_purpose(text_stripped)
     problems = extract_problems(text_stripped)
 
     # Build a situation summary sentence
     parts = [text_stripped]
     situation = text_stripped
 
-    # Confidence based on how much we could extract
+    # Confidence based on how much we could extract. Capped below 1.0 so we
+    # never claim 100% understanding when information is incomplete.
     confidence = 0.4  # base confidence for any non-empty input
     if category != "daily_essentials":
         confidence += 0.2
@@ -250,9 +334,11 @@ def understand_situation(text: str) -> dict:
         confidence += 0.1
     if destination:
         confidence += 0.1
+    if trip_purpose:
+        confidence += 0.1
     if budget:
         confidence += 0.1
-    confidence = min(confidence, 0.95)
+    confidence = min(confidence, 0.9)
 
     safety_reminders: list[str] = []
     if category == "home_problems" and problems:
@@ -277,6 +363,7 @@ def understand_situation(text: str) -> dict:
         "intent_category": category,
         "duration_days": duration,
         "destination": destination,
+        "trip_purpose": trip_purpose,
         "num_people": people,
         "budget_inr": budget,
         "specific_problems": problems,

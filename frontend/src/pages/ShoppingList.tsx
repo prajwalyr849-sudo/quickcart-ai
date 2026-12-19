@@ -1,9 +1,12 @@
 import { useState } from "react"
-import { ArrowRight, ClipboardList, LoaderCircle, Plus } from "lucide-react"
+import { Link } from "react-router-dom"
+import { ArrowRight, ClipboardList, LoaderCircle, Plus, PackageSearch } from "lucide-react"
 import "./ShoppingList.css"
 import { useBasketStore } from "../store/basketStore"
 import { searchProductsBackend } from "../lib/api"
 import type { Product } from "../lib/types"
+import { Section, SectionHeader, Button, Card, Badge, EmptyState, DemoBanner } from "../components/ui"
+import { categoryImageFor, heroGrocery } from "../lib/categoryImages"
 
 export default function ShoppingList() {
   const [text, setText] = useState("")
@@ -38,47 +41,140 @@ export default function ShoppingList() {
     }
   }
 
-  return (
-    <div className="shopping-list-page">
-      <header className="page-heading">
-        <div><span className="eyebrow">Smart list</span><h1>Create your shopping list</h1></div>
-      </header>
-      <form className="list-form" onSubmit={generate}>
-        <label htmlFor="grocery-list">Add groceries or paste a recipe ingredient list</label>
-        <textarea id="grocery-list" value={text} onChange={(event) => setText(event.target.value)} placeholder={"Milk\nRice\nTomatoes\nCooking oil"} />
-        <p>Separate items with commas or put each item on a new line.</p>
-        <button className="primary-button" type="submit" disabled={loading}>
-          {loading ? <LoaderCircle className="spin" size={18} /> : <ClipboardList size={18} />}
-          {loading ? "Matching products..." : "Generate Shopping List"}
-        </button>
-      </form>
+  const productImage = (product: Product) => {
+    const src = product.imageUrl || categoryImageFor(product.category)
+    return (
+      <img
+        src={src}
+        alt={product.name}
+        loading="lazy"
+        className="sl-match-image"
+        onError={(event) => {
+          const image = event.currentTarget
+          if (image.dataset.fb === "1") return
+          image.dataset.fb = "1"
+          image.src = heroGrocery
+        }}
+      />
+    )
+  }
 
-      {error && <div className="list-error" role="alert">{error}</div>}
+  return (
+    <div className="sl-page">
+      <DemoBanner
+        label="DEMO MODE"
+        subtitle="Smart shopping list"
+        message="Paste or type grocery items and QuickCart AI matches them to sample catalogue products. Matches are illustrative — no real order is placed."
+        icon={<PackageSearch size={18} />}
+      />
+
+      <Section>
+        <SectionHeader
+          kicker="Smart list"
+          title="Create your shopping list"
+          description="Type or paste grocery items (comma or line separated). QuickCart AI matches each one to catalogue products you can add to your basket."
+        />
+      </Section>
+
+      <Section sm className="sl-form-section">
+        <Card raised className="sl-form-card">
+          <form className="list-form" onSubmit={generate}>
+            <label htmlFor="grocery-list" className="sl-form-label">
+              Add groceries or paste a recipe ingredient list
+            </label>
+            <textarea
+              id="grocery-list"
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              placeholder="Milk
+Rice
+Tomatoes
+Cooking oil"
+              className="sl-form-textarea"
+              aria-label="Grocery list items"
+            />
+            <p className="sl-form-hint">Separate items with commas or put each item on a new line.</p>
+            {error && (
+              <div className="sl-error" role="alert">
+                <span className="sl-error-icon">!</span> {error}
+              </div>
+            )}
+            <div className="sl-form-actions">
+              <Button variant="primary" size="md" block loading={loading} type="submit">
+                {loading ? <LoaderCircle className="spin" size={18} /> : <ClipboardList size={18} />}
+                {loading ? "Matching products..." : "Generate Shopping List"}
+              </Button>
+            </div>
+          </form>
+        </Card>
+      </Section>
 
       {items.length > 0 && (
-        <section className="list-results">
-          <h2>Parsed ingredients</h2>
-          {items.map((item) => (
-            <article className="list-result" key={item}>
-              <div className="list-result-name"><span>{item}</span></div>
-              {matches[item]?.length ? (
-                <div className="match-list">
-                  {matches[item].map((product) => (
-                    <div className="match-item" key={product.id}>
-                      <div>
-                        <strong>{product.name}</strong>
-                        <span>{product.brand || ""} {product.packSize ? `• ${product.packSize}` : ""}</span>
+        <Section sm>
+          <SectionHeader kicker="Parsed items" title="Product matches" description="Choose a match for each item and add it to your basket." />
+          <div className="sl-results">
+            {items.map((item) => {
+              const productMatches = matches[item] ?? []
+              return (
+                <Card key={item} raised className="sl-item-card">
+                  <div className="sl-item-header">
+                    <span className="sl-item-icon"><ClipboardList size={16} /></span>
+                    <span className="sl-item-name">{item}</span>
+                  </div>
+                  <div className="sl-match-grid">
+                    {productMatches.length ? (
+                      productMatches.map((product) => (
+                        <div key={product.id} className="sl-match-card">
+                          <div className="sl-match-image-wrap">
+                            {productImage(product)}
+                            <Badge variant="sample" className="sl-match-source">
+                              Sample
+                            </Badge>
+                          </div>
+                          <div className="sl-match-body">
+                            <span className="sl-match-category">{product.category}</span>
+                            <h3 className="sl-match-name">{product.name}</h3>
+                            <span className="sl-match-pack">
+                              {product.brand || "Demo Catalogue"} · {product.packSize || "Standard pack"}
+                            </span>
+                            <span className="sl-match-price">₹{product.price.toFixed(2)}</span>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => addItem(product)}
+                              aria-label={`Add ${product.name} to basket`}
+                            >
+                              <Plus size={13} /> Add
+                            </Button>
+                          </div>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="sl-no-match">
+                        <EmptyState
+                          title="No matching product"
+                          description={`No catalogue match found for "${item}".`}
+                          icon={<span className="sl-empty-icon">&#128220;</span>}
+                          className="sl-empty-state"
+                        />
                       </div>
-                      <b>₹{product.price.toFixed(2)}</b>
-                      <button type="button" onClick={() => addItem(product)} aria-label={`Add ${product.name} to basket`}><Plus size={16} /> Add</button>
-                    </div>
-                  ))}
-                </div>
-              ) : !loading ? <p className="no-match">No matching product returned.</p> : null}
-            </article>
-          ))}
-          {!loading && <a className="view-basket" href="/basket">View Basket <ArrowRight size={17} /></a>}
-        </section>
+                    )}
+                  </div>
+                </Card>
+              )
+            })}
+          </div>
+          {!loading && (
+            <div className="sl-actions">
+              <Link
+                to="/basket"
+                className="qc-btn qc-btn--secondary qc-btn--block sl-view-basket"
+              >
+                View Basket <ArrowRight size={15} />
+              </Link>
+            </div>
+          )}
+        </Section>
       )}
     </div>
   )

@@ -478,6 +478,102 @@ FALLBACK_REQUIREMENTS: dict[str, list[str]] = {
 }
 
 
+#: Travel checklist sections, in presentation order.
+#: Each section lists product-relevant requirements suited to that category.
+TRAVEL_CHECKLIST_SECTIONS: list[str] = [
+    "travel_essentials",
+    "personal_care",
+    "beach_essentials",
+    "safety_items",
+]
+
+
+def _default_travel_checklist() -> dict[str, list[str]]:
+    """Default travel checklist not tied to any specific destination.
+
+    Every listed item is product-relevant so it can be matched against the
+    catalogue; items with no compatible product are reported as no-match
+    rather than substituted with unrelated products.
+    """
+    return {
+        "travel_essentials": [
+            "Toiletry kit",
+            "Travel pouch / organizer",
+            "Reusable water bottle",
+        ],
+        "personal_care": [
+            "Toothbrush and toothpaste",
+            "Soap",
+            "Shampoo",
+            "Personal hygiene essentials",
+        ],
+        "beach_essentials": [
+            "Sunscreen (SPF 30+)",
+            "Sunglasses",
+            "Beach towel",
+        ],
+        "safety_items": [
+            "Insect repellent",
+            "Basic first-aid kit",
+            "Hand sanitizer",
+        ],
+    }
+
+
+def generate_travel_checklist(understanding: dict) -> dict[str, list[str]]:
+    """Generate a destination-aware travel checklist.
+
+    The checklist is split into travel essentials, personal care, beach
+    essentials and safety items. Contents are derived from the trip purpose
+    and destination context; no destination-specific products are hardcoded.
+
+    Args:
+        understanding: Output dict from understand_situation().
+
+    Returns:
+        A dict mapping checklist section names to lists of requirement
+        strings. Always contains all four standard sections.
+    """
+    checklist = _default_travel_checklist()
+    trip_purpose = understanding.get("trip_purpose")
+    destination = understanding.get("destination")
+
+    # Purpose-aware adjustments without hardcoding any destination.
+    if trip_purpose == "adventure" or trip_purpose == "trek":
+        checklist["travel_essentials"].extend(["Trekking shoes", "Headlamp or flashlight"])
+        checklist["safety_items"].append("Basic first-aid kit")
+    elif trip_purpose == "beach":
+        checklist["beach_essentials"].extend(["Swimwear", "Beach towel"])
+    elif trip_purpose == "business":
+        checklist["travel_essentials"].append("Travel documents organizer")
+
+    # Duration-aware adjustments.
+    duration = understanding.get("duration_days")
+    if duration and duration > 3:
+        checklist["personal_care"].append("Laundry detergent (travel pack)")
+        checklist["travel_essentials"].append("Reusable water bottle")
+
+    # Deduplicate while preserving order within each section.
+    deduped: dict[str, list[str]] = {}
+    for section in TRAVEL_CHECKLIST_SECTIONS:
+        seen: set[str] = set()
+        unique: list[str] = []
+        for req in checklist.get(section, []):
+            if req not in seen:
+                seen.add(req)
+                unique.append(req)
+        deduped[section] = unique
+    return deduped
+
+
+def flatten_travel_checklist(checklist: dict[str, list[str]]) -> list[str]:
+    """Flatten a travel checklist into a requirement list (section order kept)."""
+    requirements: list[str] = []
+    for section in TRAVEL_CHECKLIST_SECTIONS:
+        requirements.extend(checklist.get(section, []))
+    return requirements
+
+
 def generate_requirements(understanding: dict) -> list[str]:
     """Generate structured shopping requirements from situation understanding.
 
@@ -495,28 +591,34 @@ def generate_requirements(understanding: dict) -> list[str]:
     if not raw_query:
         return []
 
-    # Try to match specific (category, keyword) templates first
-    matched: list[str] = []
-    used_key = None
+    # Travel: build a categorized checklist first, then flatten it so the
+    # downstream matching keeps receiving a flat requirement list.
+    if category == "travel":
+        checklist = generate_travel_checklist(understanding)
+        matched = flatten_travel_checklist(checklist)
+    else:
+        # Try to match specific (category, keyword) templates first
+        matched: list[str] = []
+        used_key = None
 
-    # Check each problem keyword
-    for problem in problems:
-        key = (category, problem)
-        if key in REQUIREMENT_TEMPLATES:
-            matched.extend(REQUIREMENT_TEMPLATES[key])
-            used_key = key
+        # Check each problem keyword
+        for problem in problems:
+            key = (category, problem)
+            if key in REQUIREMENT_TEMPLATES:
+                matched.extend(REQUIREMENT_TEMPLATES[key])
+                used_key = key
 
-    # Check raw query for direct keyword matches
-    if not matched:
-        for (cat, keyword), reqs in REQUIREMENT_TEMPLATES.items():
-            if cat == category and keyword in raw_query:
-                matched.extend(reqs)
-                used_key = (cat, keyword)
-                break
+        # Check raw query for direct keyword matches
+        if not matched:
+            for (cat, keyword), reqs in REQUIREMENT_TEMPLATES.items():
+                if cat == category and keyword in raw_query:
+                    matched.extend(reqs)
+                    used_key = (cat, keyword)
+                    break
 
-    # Fall back to category-level defaults
-    if not matched:
-        matched = list(FALLBACK_REQUIREMENTS.get(category, FALLBACK_REQUIREMENTS["daily_essentials"]))
+        # Fall back to category-level defaults
+        if not matched:
+            matched = list(FALLBACK_REQUIREMENTS.get(category, FALLBACK_REQUIREMENTS["daily_essentials"]))
 
     # Deduplicate while preserving order
     seen: set[str] = set()

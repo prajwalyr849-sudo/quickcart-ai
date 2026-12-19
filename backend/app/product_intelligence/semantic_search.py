@@ -122,7 +122,25 @@ class SemanticProductSearch:
             score = max(score, 0.8)
         return score
 
-    def search(self, query: str, top_k: int = 5) -> List[Dict[str, Any]]:
+    def _category_allowed(
+        self, product: Dict[str, Any], allowed_categories: Optional[set[str]]
+    ) -> bool:
+        """Hard category constraint: incompatible products are never eligible.
+
+        Semantic similarity alone must never override an incompatible
+        product category.
+        """
+        if allowed_categories is None:
+            return True
+        product_category = str(product.get("category", "") or "").lower()
+        return product_category in allowed_categories
+
+    def search(
+        self,
+        query: str,
+        top_k: int = 5,
+        allowed_categories: Optional[set[str]] = None,
+    ) -> List[Dict[str, Any]]:
         query = str(query or "").strip()
         top_k = max(1, min(top_k, 50))
         if not query or not self.products:
@@ -172,6 +190,10 @@ class SemanticProductSearch:
 
         ranked: List[Dict[str, Any]] = []
         for index, product in enumerate(self.products):
+            # Hard category constraint: reject incompatible categories even
+            # when semantic similarity is high.
+            if not self._category_allowed(product, allowed_categories):
+                continue
             semantic = float(np.clip((semantic_scores[index] + 1.0) / 2.0, 0.0, 1.0))
             lexical = self._lexical_score(query, product)
             category = self._category_score(query, product)

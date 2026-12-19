@@ -4,12 +4,13 @@ import { Link, useNavigate } from "react-router-dom"
 import "./Home.css"
 import { Section, SectionHeader, Button, Card, CardBody, CardImage, Badge, Status, EmptyState, SourceTag, Icon } from "../components/ui"
 import aiShoppingAssistant from "../assets/ai-shopping-assistant.png"
+import heroGrocery from "../assets/hero-grocery.png"
 import tripPlanner from "../assets/trip-planner.png"
 import eventPlanner from "../assets/event-planner.png"
-import pantryManager from "../assets/pantry-manager.png"
 import listRecognition from "../assets/list-recognition.png"
 import logo from "../assets/logo.png"
 import { fetchRecipes, type RecipePlanInput } from "../lib/basketApi"
+import { recipeImageFor } from "../lib/recipes"
 import { planRecipe } from "../lib/api"
 import type { RecipePlanResponse } from "../lib/api"
 import type { Product } from "../lib/types"
@@ -56,7 +57,12 @@ export default function Home() {
       const { recipes: list } = await fetchRecipes()
       setRecipes(list.slice(0, 6))
     } catch (err) {
-      setRecipesError("Unable to load featured recipes.")
+      const message = err instanceof Error ? err.message : String(err)
+      setRecipesError(
+        /Failed to fetch|NetworkError|connection/i.test(message)
+          ? "Unable to load featured recipes — the backend is not reachable. Start the backend (uvicorn app.main:app --port 8000) and refresh."
+          : "Unable to load featured recipes."
+      )
     } finally {
       setRecipesLoading(false)
     }
@@ -230,20 +236,32 @@ export default function Home() {
             {recipes.map((recipe) => (
               <Card key={recipe.id} raised className="recipe-card">
                 <CardBody>
+                  <CardImage
+                    src={recipeImageFor(recipe.name, heroGrocery)}
+                    alt={recipe.name}
+                    height={170}
+                    className="recipe-card__image"
+                  />
                   <div className="recipe-meta">
                     <Badge variant="sample">Recipe</Badge>
                     <span className="recipe-time"><Clock3 size={13} /> {recipe.cooking_time ?? 30} min</span>
+                    <span className="recipe-servings"><Users size={13} /> {recipe.default_servings} servings</span>
                   </div>
                   <h3>{recipe.name}</h3>
-                  <p className="recipe-desc">{recipe.default_servings} servings · {recipe.cuisine || "Indian cuisine"}</p>
+                  <p className="recipe-desc">{recipe.cuisine || "Indian cuisine"} · {recipe.meal_category || "Main course"}</p>
                   <div className="recipe-tags">
                     {(recipe.dietary_type ?? []).slice(0, 3).map((tag) => (
                       <span key={tag} className="recipe-tag">{tag}</span>
                     ))}
                   </div>
-                  <Button variant="ghost" size="sm" onClick={() => handleRecipePlan(recipe)} className="recipe-plan-btn">
-                    Plan ingredients <ArrowRight size={13} />
-                  </Button>
+                  <div className="recipe-actions">
+                    <Button variant="ghost" size="sm" onClick={() => handleRecipePlan(recipe)} className="recipe-plan-btn">
+                      Plan ingredients <ArrowRight size={13} />
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => navigate(`/recipes?q=${encodeURIComponent(recipe.name)}`)} className="recipe-view-btn">
+                      View recipe <ArrowRight size={13} />
+                    </Button>
+                  </div>
                 </CardBody>
               </Card>
             ))}
@@ -254,13 +272,13 @@ export default function Home() {
       <Section>
         <SectionHeader
           kicker="Plan for any occasion"
-          title="Trips, events and pantry"
-          description="Generate grocery baskets for travel, celebrations and everyday restocking."
+          title="Trips and events"
+          description="Generate grocery baskets for travel and celebrations."
           centered
         />
         <div className="feature-grid">
           <Card raised className="feature-card feature-card--trip">
-            <CardImage src={tripPlanner} alt="Trip planner" height="200" className="feature-image" />
+            <CardImage src={tripPlanner} alt="Trip planner" height={200} className="feature-image" />
             <SourceTag source="sample" className="feature-source" />
             <CardBody>
               <span className="feature-kicker">Trip Planner</span>
@@ -272,7 +290,7 @@ export default function Home() {
             </CardBody>
           </Card>
           <Card raised className="feature-card feature-card--event">
-            <CardImage src={eventPlanner} alt="Event planner" height="200" className="feature-image" />
+            <CardImage src={eventPlanner} alt="Event planner" height={200} className="feature-image" />
             <SourceTag source="sample" className="feature-source" />
             <CardBody>
               <span className="feature-kicker">Event Planner</span>
@@ -280,18 +298,6 @@ export default function Home() {
               <p>Birthdays, gatherings and picnics with menu suggestions and estimated quantities.</p>
               <Button variant="ghost" size="sm" onClick={() => navigate("/event-planner")}>
                 Plan event <ArrowRight size={13} />
-              </Button>
-            </CardBody>
-          </Card>
-          <Card raised className="feature-card feature-card--pantry">
-            <CardImage src={pantryManager} alt="Pantry manager" height="200" className="feature-image" />
-            <SourceTag source="sample" className="feature-source" />
-            <CardBody>
-              <span className="feature-kicker">Pantry Manager</span>
-              <h3>Pantry restock preview</h3>
-              <p>Track what you have, mark low-stock items and get restock suggestions.</p>
-              <Button variant="ghost" size="sm" onClick={() => navigate("/pantry")}>
-                Manage pantry <ArrowRight size={13} />
               </Button>
             </CardBody>
           </Card>

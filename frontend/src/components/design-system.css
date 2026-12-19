@@ -1,0 +1,459 @@
+/* QuickCart AI — Design System
+   Centralized brand tokens, shared component styles, and utility classes.
+   All pages and components should reference these variables for a consistent
+   premium emerald-green commerce identity. */
+
+/* ---------------------------------------------------------------------------
+   1. Design tokens
+   --------------------------------------------------------------------------- */
+:root {
+  /* Brand — Deep emerald green */
+  --qc-brand-emerald-deep: #0f5240;
+  --qc-brand-emerald: #15803d;
+  --qc-brand-emerald-light: #34d399;
+  --qc-brand-emerald-soft: #ecfdf5;
+  --qc-brand-emerald-soft-border: #d1fae5;
+
+  /* Fresh green accents */
+  --qc-accent-fresh: #86efac;
+  --qc-accent-fresh-soft: #f0fdf4;
+
+  /* Neutrals */
+  --qc-neutral-white: #ffffff;
+  --qc-neutral-ivory: #f8faf5;
+  --qc-neutral-warm-ivory: #faf8f1;
+  --qc-neutral-gray-50: #f2f8f3;
+  --qc-neutral-gray-100: #edf7ef;
+  --qc-neutral-gray-200: #dde6de;
+  --qc-neutral-gray-300: #c9d4cb;
+  --qc-neutral-gray-400: #8a9a8f;
+  --qc-neutral-gray-500: #647067;
+  --qc-neutral-charcoal: #202820;
+  --qc-neutral-ink: #171c19;
+
+  /* Semantic */
+  --qc-success: #15803d;
+  --qc-success-soft: #e5f6ea;
+  --qc-warning: #b45309;
+  --qc-warning-soft: #fffbeb;
+  --qc-error: #9b4b46;
+  --qc-error-soft: #fff7f6;
+  --qc-info: #3b82f6;
+  --qc-info-soft: #eff6ff;
+
+  /* Spacing scale */
+  --qc-space-1: 4px;
+  --qc-space-2: 8px;
+  --qc-space-3: 12px;
+  --qc-space-4: 16px;
+  --qc-space-5: 20px;
+  --qc-space-6: 24px;
+  --qc-space-8: 32px;
+  --qc-space-10: 40px;
+  --qc-space-12: 48px;
+  --qc-space-16: 64px;
+
+  /* Border radius */
+  --qc-radius-sm: 8px;
+  --qc-radius-md: 12px;
+  --qc-radius-lg: 16px;
+  --qc-radius-xl: 24px;
+  --qc-radius-full: 9999px;
+
+  /* Shadows */
+  --qc-shadow-sm: 0 1px 3px rgba(20, 83, 45, 0.06);
+  --qc-shadow-md: 0 8px 24px rgba(20, 83, 45, 0.08);
+  --qc-shadow-lg: 0 22px 50px rgba(20, 83, 45, 0.10);
+  --qc-shadow-xl: 0 30px 64px rgba(20, 83, 45, 0.14);
+
+  /* Transitions */
+  --qc-transition: all 0.2s ease;
+
+  /* Typography */
+  --qc-font-sans: Inter, "Segoe UI", Arial, sans-serif;
+  --qc-text-xs: 0.75rem;
+  --qc-text-sm: 0.875rem;
+  --qc-text-base: 1rem;
+  --qc-text-lg: 1.125rem;
+  --qc-text-xl: 1.25rem;
+  --qc-text-2xl: 1.5rem;
+  --qc-text-3xl: 1.875rem;
+  --qc-text-4xl: 2.25rem;
+  --qc-line-tight: 1.2;
+  --qc-line-normal: 1.5;
+  --qc-line-relaxed: 1.7;
+  --qc-font-normal: 400;
+  --qc-font-medium: 500;
+  --qc-font-semibold: 600;
+  --qc-font-bold: 700;
+  --qc-font-black: 800;
+}
+
+/* ---------------------------------------------------------------------------
+   2. Reset & base
+   --------------------------------------------------------------------------- */
+html, body, #root {
+  margin: 0;
+  padding: 0;
+  background: var(--qc-neutral-white);
+  color: var(--qc-neutral-ink);
+  font-family: var(--qc-font-sans);
+  font-size: var(--qc-text-base);
+  line-height: var(--qc-line-normal);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------------------------------------------------------------------------
+   3. Buttons (unified design, used by qc-btn and page-level buttons)
+   --------------------------------------------------------------------------- */
+.qc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--qc-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--qc-radius-md);
+  font-family: inherit;
+  font-size: var(--qc-text-sm);
+  font-weight: var(--qc-font-bold);
+  cursor: pointer;
+  transition: var(--qc-transition);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.qc-btn--sm { padding: 8px 16px; font-size: var(--qc-text-xs); }
+.qc-btn--md { padding: 12px 24px; font-size: var(--qc-text-sm); }
+
+.qc-btn--primary {
+  background: var(--qc-brand-emerald);
+  color: var(--qc-neutral-white);
+  border-color: var(--qc-brand-emerald);
+}
+.qc-btn--primary:hover:not(:disabled) {
+  background: var(--qc-brand-emerald-deep);
+  border-color: var(--qc-brand-emerald-deep);
+  box-shadow: var(--qc-shadow-md);
+}
+.qc-btn--primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.qc-btn--secondary {
+  background: var(--qc-neutral-white);
+  color: var(--qc-brand-emerald);
+  border-color: var(--qc-brand-emerald-soft-border);
+}
+.qc-btn--secondary:hover:not(:disabled) {
+  background: var(--qc-brand-emerald-soft);
+  border-color: var(--qc-brand-emerald);
+}
+
+.qc-btn--ghost {
+  background: transparent;
+  color: var(--qc-neutral-gray-500);
+  border-color: transparent;
+}
+.qc-btn--ghost:hover:not(:disabled) {
+  background: var(--qc-neutral-gray-50);
+  color: var(--qc-brand-emerald);
+}
+
+.qc-btn--block { width: 100%; }
+
+.qc-btn__spinner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255,255,255,0.35);
+  border-radius: 50%;
+  border-top-color: #fff;
+  animation: qcSpin 0.8s linear infinite;
+}
+
+@keyframes qcSpin {
+  to { transform: rotate(360deg); }
+}
+
+/* ---------------------------------------------------------------------------
+   4. Cards (unified)
+   --------------------------------------------------------------------------- */
+.qc-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  border: 1px solid var(--qc-neutral-gray-200);
+  border-radius: var(--qc-radius-lg);
+  background: var(--qc-neutral-white);
+  box-shadow: var(--qc-shadow-sm);
+  transition: var(--qc-transition);
+  overflow: hidden;
+}
+.qc-card--raised {
+  box-shadow: var(--qc-shadow-md);
+}
+.qc-card:hover:not(.qc-card--raised) {
+  box-shadow: var(--qc-shadow-md);
+  border-color: var(--qc-brand-emerald-soft-border);
+}
+
+.qc-card__image {
+  position: relative;
+  width: 100%;
+  height: 200px;
+  overflow: hidden;
+  background: var(--qc-neutral-gray-50);
+}
+.qc-card__image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.qc-card__image--placeholder {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  background: var(--qc-neutral-gray-50);
+  color: var(--qc-neutral-gray-500);
+  font-size: var(--qc-text-xs);
+  font-weight: var(--qc-font-semibold);
+}
+
+.qc-card__body {
+  padding: var(--qc-space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--qc-space-3);
+  flex: 1;
+}
+
+/* ---------------------------------------------------------------------------
+   5. Badges
+   --------------------------------------------------------------------------- */
+.qc-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--qc-text-xs);
+  font-weight: var(--qc-font-bold);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 4px 10px;
+  border-radius: var(--qc-radius-full);
+  border: 1px solid transparent;
+}
+.qc-badge--live {
+  background: var(--qc-accent-fresh-soft);
+  color: var(--qc-brand-emerald-deep);
+  border-color: var(--qc-accent-fresh);
+}
+.qc-badge--sample {
+  background: var(--qc-neutral-gray-100);
+  color: var(--qc-neutral-charcoal);
+  border-color: var(--qc-neutral-gray-300);
+}
+.qc-badge--demo {
+  background: var(--qc-neutral-gray-50);
+  color: var(--qc-warning);
+  border-color: var(--qc-neutral-gray-300);
+}
+
+/* ---------------------------------------------------------------------------
+   6. Section wrappers & headers
+   --------------------------------------------------------------------------- */
+.qc-section {
+  padding: var(--qc-space-12) 0;
+}
+.qc-section--sm { padding: var(--qc-space-8) 0; }
+.qc-section--tight { padding: var(--qc-space-6) 0; }
+
+.qc-section-header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--qc-space-2);
+  margin-bottom: var(--qc-space-8);
+  text-align: left;
+}
+.qc-section-header--centered {
+  align-items: center;
+  text-align: center;
+}
+.qc-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--qc-space-2);
+  font-size: var(--qc-text-xs);
+  font-weight: var(--qc-font-black);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--qc-brand-emerald);
+}
+.qc-kicker--mint { color: var(--qc-brand-emerald-light); }
+.qc-heading {
+  margin: 0;
+  font-size: var(--qc-text-3xl);
+  font-weight: var(--qc-font-bold);
+  line-height: var(--qc-line-tight);
+  color: var(--qc-neutral-ink);
+  letter-spacing: -0.02em;
+}
+
+/* ---------------------------------------------------------------------------
+   7. Empty states
+   --------------------------------------------------------------------------- */
+.qc-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--qc-space-12) var(--qc-space-6);
+  text-align: center;
+  border: 1px solid var(--qc-neutral-gray-200);
+  border-radius: var(--qc-radius-lg);
+  background: var(--qc-neutral-ivory);
+}
+.qc-empty--error {
+  border-color: var(--qc-error-soft);
+  background: var(--qc-error-soft);
+}
+.qc-empty__icon {
+  font-size: 48px;
+  margin-bottom: var(--qc-space-4);
+}
+.qc-empty h2 {
+  margin: 0 0 var(--qc-space-3) 0;
+  font-size: var(--qc-text-xl);
+  font-weight: var(--qc-font-bold);
+  color: var(--qc-neutral-ink);
+}
+.qc-empty p {
+  margin: 0;
+  color: var(--qc-neutral-gray-500);
+  font-size: var(--qc-text-sm);
+}
+
+/* ---------------------------------------------------------------------------
+   8. Loading & error states
+   --------------------------------------------------------------------------- */
+.qc-state-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--qc-space-12) var(--qc-space-6);
+  text-align: center;
+  border: 1px solid var(--qc-neutral-gray-200);
+  border-radius: var(--qc-radius-lg);
+  background: var(--qc-neutral-ivory);
+  color: var(--qc-neutral-gray-500);
+}
+.qc-state-panel.error {
+  border-color: var(--qc-error-soft);
+  background: var(--qc-error-soft);
+  color: var(--qc-error);
+}
+.qc-state-panel > span, .qc-state-panel svg {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--qc-brand-emerald-soft);
+  color: var(--qc-brand-emerald);
+  margin-bottom: var(--qc-space-4);
+}
+.qc-state-panel h2 {
+  margin: 0 0 var(--qc-space-3) 0;
+  font-size: var(--qc-text-xl);
+  font-weight: var(--qc-font-bold);
+  color: inherit;
+}
+.qc-state-panel p {
+  margin: 0;
+  font-size: var(--qc-text-sm);
+}
+
+/* ---------------------------------------------------------------------------
+   9. Container / layout helpers
+   --------------------------------------------------------------------------- */
+.qc-container {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 var(--qc-space-6);
+}
+
+/* ---------------------------------------------------------------------------
+   10. Form elements
+   --------------------------------------------------------------------------- */
+.qc-input {
+  width: 100%;
+  height: 48px;
+  border: 1px solid var(--qc-neutral-gray-300);
+  border-radius: var(--qc-radius-md);
+  padding: 0 var(--qc-space-4);
+  font-family: inherit;
+  font-size: var(--qc-text-base);
+  background: var(--qc-neutral-white);
+  color: var(--qc-neutral-ink);
+  transition: var(--qc-transition);
+}
+.qc-input:focus {
+  outline: none;
+  border-color: var(--qc-brand-emerald);
+  box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.10);
+}
+.qc-select {
+  appearance: none;
+  width: 100%;
+  height: 48px;
+  border: 1px solid var(--qc-neutral-gray-300);
+  border-radius: var(--qc-radius-md);
+  padding: 0 var(--qc-space-4);
+  font-family: inherit;
+  font-size: var(--qc-text-base);
+  background: var(--qc-neutral-white);
+  color: var(--qc-neutral-ink);
+  cursor: pointer;
+  transition: var(--qc-transition);
+}
+.qc-select:focus {
+  outline: none;
+  border-color: var(--qc-brand-emerald);
+  box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.10);
+}
+.qc-label {
+  display: block;
+  font-size: var(--qc-text-sm);
+  font-weight: var(--qc-font-semibold);
+  color: var(--qc-neutral-ink);
+  margin-bottom: var(--qc-space-2);
+}
+.qc-hint {
+  font-size: var(--qc-text-xs);
+  color: var(--qc-neutral-gray-500);
+  margin-top: var(--qc-space-2);
+}
+
+/* ---------------------------------------------------------------------------
+   11. Utilities
+   --------------------------------------------------------------------------- */
+.qc-text-center { text-align: center; }
+.qc-text-primary { color: var(--qc-brand-emerald); }
+.qc-text-muted { color: var(--qc-neutral-gray-500); }
+.qc-mt-4 { margin-top: var(--qc-space-4); }
+.qc-mb-4 { margin-bottom: var(--qc-space-4); }
+.qc-mb-6 { margin-bottom: var(--qc-space-6); }
+.qc-mb-8 { margin-bottom: var(--qc-space-8); }
+.qc-flex { display: flex; }
+.qc-flex-col { flex-direction: column; }
+.qc-items-center { align-items: center; }
+.qc-justify-between { justify-content: space-between; }
+.qc-gap-3 { gap: var(--qc-space-3); }
+.qc-gap-4 { gap: var(--qc-space-4); }
+.qc-w-full { width: 100%; }

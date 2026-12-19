@@ -9,6 +9,13 @@ logger = logging.getLogger(__name__)
 # module level so FastAPI can resolve it as the endpoint annotation.
 from app.basket_optimization.schemas import BasketPlanRequest
 
+# Travel planner request schema (shared Pydantic model). Imported at module
+# level so FastAPI can resolve it as the endpoint annotation.
+from app.travel_planner.schemas import TripPlanRequest
+
+# Event & celebration planner request schema (shared Pydantic model).
+from app.event_planner.schemas import EventPlanRequest
+
 
 # ---------------------------------------------------------------------------
 # Ingredient-to-Product Category Compatibility Mapping
@@ -429,6 +436,78 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=422, detail=str(exc))
 
         return BasketResponse(**payload)
+
+    # --- Travel Grocery Planner ---
+
+    @app.post(
+        "/api/v1/trip-plan",
+        tags=["travel-planner"],
+        summary="Generate a personalised travel grocery basket and meal plan",
+    )
+    async def plan_trip_endpoint(request: "TripPlanRequest"):
+        """Generate a personalised travel grocery plan.
+
+        Accepts a JSON payload with destination, duration, travellers, meals
+        per day, optional budget, accommodation context and food arrangement.
+        Returns a day-by-day meal plan, an intelligent quantity calculation
+        (including drinking water), a category-organised priced basket matched
+        against the sample catalogue, and budget handling (maximum budget, not
+        a spend target).
+
+        Prices are illustrative catalogue estimates, not live retailer prices;
+        no real order is placed.
+        """
+        from fastapi import HTTPException
+
+        from app.travel_planner.schemas import TripPlanRequest
+        from app.travel_planner.engine import plan_trip
+
+        try:
+            return plan_trip(
+                destination=request.destination,
+                duration_days=request.duration_days,
+                travellers=request.travellers,
+                meals_per_day=request.meals_per_day,
+                budget_inr=request.budget_inr,
+                accommodation=request.accommodation,
+                food_arrangement=request.food_arrangement,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+
+    # --- Event & Celebration Planner endpoint ---
+
+    @app.post(
+        "/api/v1/event-plan",
+        tags=["event-planner"],
+        summary="Generate a personalised event shopping list with live product matching",
+    )
+    async def plan_event_endpoint(request: "EventPlanRequest"):
+        """Generate a personalised event shopping plan.
+
+        Accepts a JSON payload with occasion, guest count, duration, event type,
+        food preferences, dietary requirements, menu choices, selected shopping
+        categories, snacks, beverages, budget, indoor/outdoor setting, existing
+        supplies, live-search preference and selected retailer platforms.
+        Returns calculated requirements, a category-organised priced basket
+        matched against the sample catalogue, retailer comparison (when live
+        data is available), and budget handling.
+
+        Prices are illustrative catalogue estimates when live provider data is
+        unavailable; no real order is placed.
+        """
+        from fastapi import HTTPException
+
+        from app.event_planner.engine import plan_event
+
+        try:
+            return plan_event(
+                request,
+                use_live=request.use_live,
+                live_platforms=request.live_platforms,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
 
     # --- Products catalogue endpoint ---
 

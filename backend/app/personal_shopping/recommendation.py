@@ -9,7 +9,11 @@ from __future__ import annotations
 
 from typing import Optional
 
-from app.personal_shopping.need_generator import generate_requirements, build_safety_notes
+from app.personal_shopping.need_generator import (
+    generate_requirements,
+    generate_travel_checklist,
+    build_safety_notes,
+)
 from app.personal_shopping.schemas import (
     AskQuickCartResponse,
     ProductRecommendation,
@@ -89,6 +93,37 @@ REQUIREMENT_SEARCH_TERMS: dict[str, str] = {
     "cleaning supplies": "floor cleaner dishwashing liquid cleaning",
 }
 
+#: Hard category constraints per requirement keyword.
+#: Semantic similarity alone must never override these categories.
+#: Requirements not listed here are matched without category restriction
+#: (backward-compatible behavior for grocery and other situations).
+REQUIREMENT_ALLOWED_CATEGORIES: dict[str, set[str]] = {
+    # Sun protection products only (never spices/condiments such as saffron)
+    "sunscreen": {"sun_care"},
+    "sunglasses": {"sun_care"},
+    # Toiletry kits match travel and personal-care products only
+    "toiletry kit": {"travel_accessories", "personal_care"},
+    # Travel organisers match luggage/travel-organisation products only
+    "travel pouch": {"travel_accessories"},
+    "travel organiser": {"travel_accessories"},
+    "travel organizer": {"travel_accessories"},
+    # Reusable bottles only, never ordinary bottled water
+    "reusable water bottle": {"travel_accessories"},
+    "water bottle": {"travel_accessories"},
+    # Personal-care products only (never household hygiene)
+    "personal hygiene essentials": {"personal_care"},
+    "toothbrush and toothpaste": {"personal_care"},
+    "soap": {"personal_care"},
+    "shampoo": {"personal_care"},
+    # Mosquito / insect protection products only
+    "insect repellent": {"insect_protection"},
+    "mosquito repellent": {"insect_protection"},
+    # Travel first-aid / accessories only
+    "basic first-aid kit": {"travel_accessories"},
+    "beach towel": {"travel_accessories"},
+    "hand sanitizer": {"personal_care"},
+}
+
 
 def _confidence_tier(score: float) -> str:
     """Convert a ranking score into a human-readable confidence tier."""
@@ -118,6 +153,29 @@ def _map_requirement_to_search_term(requirement: str) -> str:
     return req_clean
 
 
+def _map_requirement_to_category(requirement: str) -> Optional[set[str]]:
+    """Map a requirement to its allowed product categories.
+
+    Returns None when no category constraint applies (backward-compatible
+    matching for grocery and other situations). Returns an empty set when
+    the requirement is known but has no suitable catalogue category, which
+    makes the search return no compatible products (explicit no-match).
+    """
+    req_lower = requirement.lower().strip()
+    req_clean = req_lower.split("(")[0].strip()
+
+    # Direct mapping
+    if req_clean in REQUIREMENT_ALLOWED_CATEGORIES:
+        return REQUIREMENT_ALLOWED_CATEGORIES[req_clean]
+
+    # Substring matching against known keys
+    for key, categories in REQUIREMENT_ALLOWED_CATEGORIES.items():
+        if key in req_clean or req_clean in key:
+            return categories
+
+    return None
+
+
 def match_requirement_to_products(
     requirement: str,
     top_k: int = 3,
@@ -134,7 +192,10 @@ def match_requirement_to_products(
     products = load_sample_catalogue()
     search = get_shared_semantic_search(products)
     query = _map_requirement_to_search_term(requirement)
-    ranked = search.search(query, top_k=top_k * 2)
+    allowed_categories = _map_requirement_to_category(requirement)
+    # Hard category constraint: incompatible products are excluded by the
+    # search engine even when semantic similarity is high.
+    ranked = search.search(query, top_k=top_k * 2, allowed_categories=allowed_categories)
     return ranked
 
 
@@ -178,6 +239,9 @@ def build_recommendations(
                 break
 
         if best_match is None:
+            # No compatible catalogue product exists for this requirement.
+            # Report an explicit no-match instead of substituting an
+            # unrelated product just to fill the recommendation list.
             unavailable.append(requirement)
             continue
 
@@ -258,6 +322,13 @@ def process_ask_quickcart(raw_query: str) -> AskQuickCartResponse:
     # Step 2: Generate shopping requirements
     requirements = generate_requirements(understanding_dict)
     understanding_dict["shopping_requirements"] = requirements
+    # Rebuild so the response carries the populated requirements.
+    understanding = SituationUnderstanding(**understanding_dict)
+
+    # Travel checklist (destination- and context-based, sectioned)
+    travel_checklist: Optional[dict] = None
+    if understanding_dict.get("intent_category") == "travel":
+        travel_checklist = generate_travel_checklist(understanding_dict)
 
     # Step 3: Match to products
     recommendations, unavailable, low_confidence = build_recommendations(
@@ -278,4 +349,5 @@ def process_ask_quickcart(raw_query: str) -> AskQuickCartResponse:
         low_confidence_requirements=low_confidence,
         safety_notes=safety_notes,
         estimated_total=round(estimated_total, 2),
+        travel_checklist=travel_checklist,
     )

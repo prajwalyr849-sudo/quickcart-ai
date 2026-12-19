@@ -1,0 +1,24 @@
+{
+  "name": "quickcart-ai",
+  "version": "1.0.0",
+  "description": "QUICKCART AI is an AI-powered grocery shopping and basket optimization project. It is designed to turn natural language grocery requests into structured data that other backend modules can use for product understanding, basket planning, and optimization.",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/prajwalyr849-sudo/quickcart-ai.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/prajwalyr849-sudo/quickcart-ai/issues"
+  },
+  "homepage": "https://github.com/prajwalyr849-sudo/quickcart-ai#readme",
+  "dependencies": {
+    "playwright": "^1.66.1"
+  }
+}

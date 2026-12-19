@@ -15,6 +15,7 @@ class SituationUnderstanding(BaseModel):
     intent_category: str
     duration_days: Optional[int] = None
     destination: Optional[str] = None
+    trip_purpose: Optional[str] = None
     num_people: Optional[int] = None
     budget_inr: Optional[float] = None
     specific_problems: list[str] = Field(default_factory=list)
@@ -60,6 +61,10 @@ class AskQuickCartResponse(BaseModel):
     low_confidence_requirements: list[str] = Field(default_factory=list)
     safety_notes: list[str] = Field(default_factory=list)
     estimated_total: float = 0.0
+    travel_checklist: Optional[dict] = Field(
+        default=None,
+        description="Sectioned travel checklist (travel essentials, personal care, beach essentials, safety items) for travel intents.",
+    )
 
 
 class AddToBasketRequest(BaseModel):

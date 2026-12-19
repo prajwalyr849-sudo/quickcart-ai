@@ -12,16 +12,26 @@ import {
   PackageSearch,
 } from "lucide-react"
 import "./AskQuickCart.css"
+import logo from "../assets/logo.png"
 import { askQuickCart } from "../lib/api"
 import type { ProductRecommendation, AskQuickCartResponse } from "../lib/types"
 import { useBasketStore } from "../store/basketStore"
 
 const EXAMPLE_QUERIES = [
   "I'm planning a 5-day trip to Goa. What should I buy?",
-  "My room has bed bugs. What products do I need?",
   "I'm organizing a birthday party for 20 people.",
-  "I'm moving into a new hostel room.",
   "I want to start working out at home.",
+  "My room has bed bugs. What products do I need?",
+  "I'm moving into a new hostel room.",
+  "Plan groceries for a family of 4 for a week.",
+]
+
+const WELCOME_PROMPTS = [
+  { label: "Weekly groceries", hint: "Plan a week's worth of essentials", query: "Plan weekly groceries for a family of 4" },
+  { label: "Recipe ingredients", hint: "Turn any recipe into a shopping list", query: "Ingredients for chicken biryani for 6 people" },
+  { label: "Trip planning", hint: "Destination-based grocery basket", query: "I'm planning a 3-day trip to Manali" },
+  { label: "Party planning", hint: "Celebration shopping list", query: "Birthday party snacks for 15 people" },
+  { label: "Budget shopping", hint: "Shop within a specific budget", query: "Groceries under ₹1500 for 2 people" },
 ]
 
 const IMAGE_FALLBACK =
@@ -78,6 +88,7 @@ export default function AskQuickCart() {
       imageUrl: product.image_url || "",
       packSize: product.pack_size || "",
       availability: product.availability,
+      tags: [],
       source: "sample" as const,
       platform: "sample_catalogue" as const,
       similarity: product.similarity,
@@ -125,18 +136,11 @@ export default function AskQuickCart() {
 
   return (
     <div className="ask-page">
-      <aside className="demo-banner" role="status">
-        <div className="demo-banner__icon" aria-hidden="true"><Sparkles size={18} /></div>
-        <div className="demo-banner__content">
-          <div className="demo-banner__header">
-            <span className="demo-banner__label">DEMO MODE</span>
-            <span className="demo-banner__subtitle">AI personal shopping assistant</span>
-          </div>
-          <p className="demo-banner__message">
-            Describe a real-world situation and QuickCart AI will build a shopping list.
-            Products come from the sample catalogue. Prices are illustrative — no real order is placed.
-          </p>
-        </div>
+      <aside className="ask-demo-banner" role="status">
+        <span className="ask-demo-banner__icon" aria-hidden="true"><Info size={15} /></span>
+        <p className="ask-demo-banner__text">
+          <strong>DEMO MODE —</strong> Products currently use sample catalogue data. Prices are illustrative; no real order is placed.
+        </p>
       </aside>
 
       <header className="page-heading ask-heading">
@@ -153,13 +157,21 @@ export default function AskQuickCart() {
         <section className="ask-chat" aria-label="Shopping conversation">
           {messages.length === 0 && !loading && (
             <div className="ask-empty">
-              <div className="ask-empty-icon"><Sparkles size={32} /></div>
-              <h2>Describe what you need</h2>
-              <p>Tell us about your situation in plain language — we'll turn it into a shopping list.</p>
+              <div className="ask-empty-icon">
+                <img src={logo} alt="QuickCart AI" className="ask-empty-logo" />
+              </div>
+              <h2>Hi, I'm QuickCart AI</h2>
+              <p>Tell me what you need in plain language — I'll turn it into an organized shopping basket.</p>
               <div className="ask-examples">
-                {EXAMPLE_QUERIES.map((example) => (
-                  <button key={example} type="button" onClick={() => handleExample(example)}>
-                    {example} <ArrowRight size={14} />
+                {WELCOME_PROMPTS.map((prompt) => (
+                  <button key={prompt.label} type="button" className="ask-example-card" onClick={() => handleExample(prompt.query)}>
+                    <span className="ask-example-card__body">
+                      <strong>{prompt.label}</strong>
+                      <span className="example-hint">{prompt.hint}</span>
+                    </span>
+                    <span className="ask-example-card__arrow" aria-hidden="true">
+                      <ArrowRight size={15} />
+                    </span>
                   </button>
                 ))}
               </div>
@@ -226,20 +238,23 @@ export default function AskQuickCart() {
         </section>
 
         <aside className="ask-sidebar" aria-label="Basket summary">
-          <h2>
-            <ShoppingBasket size={18} /> Basket ({basketItems.reduce((sum, i) => sum + (i.quantity || 1), 0)})
-          </h2>
+          <div className="ask-sidebar__head">
+            <h2><ShoppingBasket size={18} /> Basket</h2>
+            <span className="ask-sidebar__count">
+              {basketItems.reduce((sum, i) => sum + (i.quantity || 1), 0)}
+            </span>
+          </div>
           {basketItems.length === 0 ? (
             <div className="ask-sidebar-empty">
-              <PackageSearch size={26} />
+              <span className="ask-sidebar-empty__icon"><PackageSearch size={24} /></span>
               <p>Your basket is empty. Add recommended products from the conversation.</p>
             </div>
           ) : (
             <ul className="ask-sidebar-list">
               {basketItems.map((item) => (
                 <li key={item.id}>
-                  <span>{item.name}</span>
-                  <b>₹{(item.price * (item.quantity || 1)).toFixed(2)}</b>
+                  <span className="ask-sidebar-item__name">{item.name}</span>
+                  <b className="ask-sidebar-item__price">₹{(item.price * (item.quantity || 1)).toFixed(2)}</b>
                 </li>
               ))}
             </ul>

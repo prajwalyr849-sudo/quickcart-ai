@@ -12,7 +12,6 @@ import BasketPlan from "./pages/BasketPlan";
 import Recipes from "./pages/Recipes";
 import TripPlanner from "./pages/TripPlanner";
 import EventPlanner from "./pages/EventPlanner";
-import Pantry from "./pages/Pantry";
 import BudgetOptimizer from "./pages/BudgetOptimizer";
 import ListRecognition from "./pages/ListRecognition";
 import About from "./pages/About";
@@ -60,7 +59,6 @@ export default function App() {
             <NavLink to="/trip-planner" onClick={() => setMenuOpen(false)}>Trip Planner</NavLink>
             <NavLink to="/event-planner" onClick={() => setMenuOpen(false)}>Event Planner</NavLink>
             <NavLink to="/shopping-list" onClick={() => setMenuOpen(false)}>Shopping List</NavLink>
-            <NavLink to="/pantry" onClick={() => setMenuOpen(false)}>Pantry</NavLink>
             <NavLink className="basket-link" to="/basket" aria-label={`Basket with ${basketCount} items`} onClick={() => setMenuOpen(false)}>
               <ShoppingBasket size={20} />
               <span>My Basket</span>
@@ -111,7 +109,6 @@ export default function App() {
           <Route path="/trip-planner" element={<TripPlanner />} />
           <Route path="/event-planner" element={<EventPlanner />} />
           <Route path="/shopping-list" element={<ShoppingList />} />
-          <Route path="/pantry" element={<Pantry />} />
           <Route path="/budget" element={<BudgetOptimizer />} />
           <Route path="/list-recognition" element={<ListRecognition />} />
           <Route path="/ask-quickcart" element={<AskQuickCart />} />

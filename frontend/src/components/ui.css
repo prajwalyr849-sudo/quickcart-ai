@@ -1,5 +1,6 @@
 /* QuickCart AI — Shared design tokens and UI primitives */
 /* Extends the existing forest green / cream / soft mint design system */
+@import "./design-system.css";
 
 :root {
   --qc-primary: #15803d;

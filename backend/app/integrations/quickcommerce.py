@@ -12,20 +12,125 @@ Key features:
 """
 
 import os
+import re
 import json
 import time
 import logging
-from typing import Dict, List, Optional, Any
+from typing import Dict, List, Optional, Any, Tuple
 import threading
 
 logger = logging.getLogger(__name__)
 
 
-#: QuickCommerceAPI key loaded from backend/.env
+#: QuickCommerceAPI key loaded from environment or backend/.env
 QUICKCOMMERCE_API_KEY: Optional[str] = None
 LIVE_SEARCH_CACHE: Dict[str, Dict[str, Any]] = {}
 LIVE_SEARCH_CACHE_TTL_SECONDS = 10 * 60
 LIVE_SEARCH_CACHE_LOCK = threading.Lock()
+
+#: Provider location defaults. QuickCommerceAPI requires lat/lon for every
+#: data call. A delivery PIN can additionally be supplied for platforms that
+#: need it; the provider may derive a PIN from lat/lon when omitted.
+DEFAULT_LAT = "12.9116"
+DEFAULT_LON = "77.6389"
+
+SUPPORTED_PLATFORMS: Tuple[str, ...] = ("blinkit", "zepto", "instamart")
+
+PLATFORM_KEYS: Dict[str, str] = {
+    "blinkit": "blinkit",
+    "blinkit (quick commerce)": "blinkit",
+    "blinkit quick commerce": "blinkit",
+    "zepto": "zepto",
+    "zepto (quick commerce)": "zepto",
+    "zepto quick commerce": "zepto",
+    "instamart": "instamart",
+    "swiggy": "instamart",
+    "swiggy instamart": "instamart",
+    "swiggy instamart (mcp/oauth)": "instamart",
+}
+
+PLATFORM_RETAILERS: Dict[str, str] = {
+    "blinkit": "Blinkit",
+    "zepto": "Zepto",
+    "instamart": "Swiggy Instamart",
+}
+
+#: Provider platform names accepted by the QuickCommerceAPI /search endpoint.
+PROVIDER_PLATFORM_NAMES: Dict[str, str] = {
+    "blinkit": "BlinkIt",
+    "zepto": "Zepto",
+    "instamart": "Swiggy",
+}
+
+_PLACEHOLDER_KEYS = {
+    "",
+    "your_quickcommerce_api_key_here",
+    "your_api_key_here",
+    "changeme",
+    "replace_me",
+    "none",
+    "null",
+    "sk_live_0123456789abcdef",
+}
+
+
+def reset_api_key_cache() -> None:
+    """Clear the cached API key (useful for tests/config reloads)."""
+    global QUICKCOMMERCE_API_KEY
+    QUICKCOMMERCE_API_KEY = None
+
+
+def _clean_api_key(value: Any) -> Optional[str]:
+    """Normalize a configured key and reject empty/placeholder values.
+
+    The key value is never logged or returned in error messages.
+    """
+    if value is None:
+        return None
+    key = str(value).strip().strip("\"'").strip()
+    if not key or key.lower() in _PLACEHOLDER_KEYS:
+        return None
+    return key
+
+
+def normalize_pincode(pincode: Any) -> Optional[str]:
+    """Validate and normalize an Indian 6-digit delivery PIN.
+
+    Returns ``None`` for empty input. Raises ``ValueError`` for a non-empty
+    invalid value so callers can surface a clear validation message.
+    """
+    if pincode is None:
+        return None
+    if isinstance(pincode, int):
+        pincode = str(pincode)
+    value = str(pincode).strip()
+    if not value:
+        return None
+    if not re.fullmatch(r"[1-9][0-9]{5}", value):
+        raise ValueError("Delivery PIN must be a valid 6-digit Indian PIN code")
+    return value
+
+
+def normalize_platform(platform: Any) -> Optional[str]:
+    """Map a provider/platform label to blinkit/zepto/instamart."""
+    if platform is None:
+        return None
+    key = str(platform).strip().lower()
+    if key in PLATFORM_KEYS:
+        return PLATFORM_KEYS[key]
+    for name, canonical in PLATFORM_KEYS.items():
+        if name and name in key:
+            return canonical
+    return None
+
+
+def retailer_name(platform: Any) -> str:
+    """Return the human-readable retailer name for a platform key."""
+    canonical = normalize_platform(platform)
+    if canonical:
+        return PLATFORM_RETAILERS[canonical]
+    text = str(platform or "").strip()
+    return text if text else "Unknown retailer"
 
 
 def _find_env_path() -> Optional[str]:
@@ -56,38 +161,51 @@ def _find_env_path() -> Optional[str]:
 
 
 def load_api_key() -> Optional[str]:
-    """Load QUICKCOMMERCE_API_KEY from backend/.env file.
+    """Load QUICKCOMMERCE_API_KEY from process env or a .env file.
 
-    Reads the .env file and extracts the API key. The .env file is excluded
-    from version control via .gitignore. Tries multiple path locations.
+    The process environment takes precedence, followed by the .env locations
+    documented in ``.env.example``. Empty/placeholder values are ignored. The
+    key value is never logged or included in errors.
 
     Returns:
         The API key string if found, None otherwise.
     """
     global QUICKCOMMERCE_API_KEY
-    if QUICKCOMMERCE_API_KEY is not None:
-        return QUICKCOMMERCE_API_KEY
+
+    env_key = _clean_api_key(os.environ.get("QUICKCOMMERCE_API_KEY"))
+    if env_key:
+        QUICKCOMMERCE_API_KEY = env_key
+        logger.info("QuickCommerceAPI key loaded from environment")
+        return env_key
 
     env_path = _find_env_path()
     if env_path is None:
-        logger.warning("Could not locate backend/.env; QUICKCOMMERCE_API_KEY unavailable")
+        logger.warning("QUICKCOMMERCE_API_KEY not configured in environment or .env")
         QUICKCOMMERCE_API_KEY = None
         return None
 
     try:
         with open(env_path, "r", encoding="utf-8") as f:
             for line in f:
-                line = line.strip()
-                if line.startswith("QUICKCOMMERCE_API_KEY="):
-                    QUICKCOMMERCE_API_KEY = line.split("=", 1)[1].strip()
-                    logger.info(f"QuickCommerceAPI key loaded from {env_path}")
-                    return QUICKCOMMERCE_API_KEY
+                stripped = line.strip()
+                if not stripped or stripped.startswith("#"):
+                    continue
+                if stripped.startswith("export "):
+                    stripped = stripped[len("export "):].strip()
+                if stripped.startswith("QUICKCOMMERCE_API_KEY="):
+                    file_key = _clean_api_key(stripped.split("=", 1)[1])
+                    if file_key:
+                        QUICKCOMMERCE_API_KEY = file_key
+                        logger.info("QuickCommerceAPI key loaded from configured .env file")
+                        return file_key
+                    logger.warning("QUICKCOMMERCE_API_KEY in .env is empty or a placeholder")
+                    break
     except FileNotFoundError:
-        logger.warning(f".env file not found at {env_path}")
+        logger.warning("Configured .env file was not found")
     except Exception as e:
-        logger.error(f"Error reading QUICKCOMMERCE_API_KEY from {env_path}: {e}")
+        logger.error("Error reading QUICKCOMMERCE_API_KEY from .env: %s", type(e).__name__)
 
-    logger.warning("QUICKCOMMERCE_API_KEY not found in .env file")
+    logger.warning("QUICKCOMMERCE_API_KEY not found in environment or .env file")
     QUICKCOMMERCE_API_KEY = None
     return None
 
@@ -180,64 +298,122 @@ def _parse_api_response(data: Any, platform: str) -> List[Dict[str, Any]]:
             logger.debug(f"Relative image URL detected for product {name}: {image[:100]}")
 
         platform_info = item.get("platform")
-        actual_platform = platform
+        raw_platform = platform
         if isinstance(platform_info, dict):
-            actual_platform = str(platform_info.get("name") or platform)
+            raw_platform = str(platform_info.get("name") or platform)
+        elif isinstance(platform_info, str) and platform_info.strip():
+            raw_platform = platform_info
+        canonical_platform = normalize_platform(raw_platform) or normalize_platform(platform) or str(raw_platform).strip().lower()
+
+        brand_value = item.get("brand")
+        brand = str(brand_value).strip() if brand_value not in (None, "") else ""
+
+        # Availability is only reported when the provider actually supplied it.
+        availability = "unknown"
+        if item.get("availability") not in (None, ""):
+            raw_availability = str(item.get("availability")).strip().lower()
+            if raw_availability in {"in_stock", "available", "true", "yes"}:
+                availability = "in_stock"
+            elif raw_availability in {"out_of_stock", "unavailable", "false", "no"}:
+                availability = "out_of_stock"
+            else:
+                availability = raw_availability
+        elif "available" in item and item.get("available") is not None:
+            availability = "in_stock" if bool(item.get("available")) else "out_of_stock"
+        elif "in_stock" in item and item.get("in_stock") is not None:
+            availability = "in_stock" if bool(item.get("in_stock")) else "out_of_stock"
+        elif "inventory" in item and item.get("inventory") is not None:
+            inventory = item.get("inventory")
+            if isinstance(inventory, (int, float)):
+                availability = "in_stock" if inventory > 0 else "out_of_stock"
+            else:
+                availability = "in_stock" if bool(inventory) else "out_of_stock"
+
+        tags_value = item.get("tags") or item.get("product_tags") or []
+        if isinstance(tags_value, str):
+            tags_value = [tags_value]
+        elif not isinstance(tags_value, list):
+            tags_value = []
+
+        category_value = item.get("category") or item.get("category_name") or item.get("categoryName")
+        if isinstance(category_value, dict):
+            category_value = category_value.get("name") or category_value.get("title")
+        category = str(category_value).strip() if category_value not in (None, "") else ""
+
+        product_id = item.get("id")
+        if product_id in (None, ""):
+            product_id = item.get("product_id")
+        if product_id in (None, ""):
+            product_id = None
 
         products.append({
-            "id": item.get("id") or item.get("product_id"),
-            "platform": actual_platform,
+            "id": product_id,
+            "product_id": product_id,
+            "platform": canonical_platform,
+            "retailer": retailer_name(canonical_platform),
             "name": name.strip(),
-            "brand": str(item.get("brand") or "Unknown"),
+            "brand": brand,
             "price": normalized_price,
-            "availability": "in_stock" if item.get("available", item.get("inventory", True)) else "out_of_stock",
+            "price_available": normalized_price > 0,
+            "availability": availability,
             "link": item.get("deeplink") or item.get("link") or item.get("product_link") or "",
             "image": image,
             "pack_size": str(item.get("quantity") or item.get("pack_size") or item.get("size") or ""),
-            "tags": item.get("tags") or item.get("product_tags") or [],
+            "tags": tags_value,
+            "category": category,
+            "sku_id": item.get("sku_id") or item.get("skuId"),
+            "spin_id": item.get("spin_id") or item.get("spinId"),
+            "currency": item.get("currency") or "INR",
         })
     return products
 
 
-def _search_by_platform(platform: str, query: str, api_key: str) -> Dict[str, Any]:
+def _search_by_platform(
+    platform: str,
+    query: str,
+    api_key: str,
+    lat: Optional[str] = None,
+    lon: Optional[str] = None,
+    pincode: Optional[str] = None,
+) -> Dict[str, Any]:
     """Search for products on a specific platform via QuickCommerceAPI.
 
     Args:
         platform: The platform to search ("blinkit", "zepto", "instamart").
         query: The search query string.
         api_key: The QuickCommerceAPI API key.
+        lat: Optional latitude override (provider requires a location).
+        lon: Optional longitude override (provider requires a location).
+        pincode: Optional validated 6-digit delivery PIN.
 
     Returns:
         Dictionary with platform-specific search results.
     """
-    platform_name = {
-        "blinkit": "Blinkit",
-        "zepto": "Zepto",
-        "instamart": "Swiggy Instamart",
-    }.get(platform, platform)
+    canonical_platform = normalize_platform(platform) or platform
+    platform_name = PLATFORM_RETAILERS.get(canonical_platform, platform_name_fallback(canonical_platform))
 
     result: Dict[str, Any] = {
-        "platform": platform,
+        "platform": canonical_platform,
         "platform_name": platform_name,
+        "retailer": platform_name,
         "status": "error",
         "results": [],
         "error": None,
+        "error_kind": None,
     }
 
     try:
         base_url = "https://api.quickcommerceapi.com/v1"
         url = f"{base_url}/search"
-        provider_platform = {
-            "blinkit": "BlinkIt",
-            "zepto": "Zepto",
-            "instamart": "Swiggy",
-        }.get(platform, platform)
+        provider_platform = PROVIDER_PLATFORM_NAMES.get(canonical_platform, canonical_platform)
         params = {
             "q": query,
             "platform": provider_platform,
-            "lat": "12.9116",
-            "lon": "77.6389",
+            "lat": str(lat or DEFAULT_LAT),
+            "lon": str(lon or DEFAULT_LON),
         }
+        if pincode:
+            params["pincode"] = str(pincode)
         headers = {
             "X-API-Key": api_key,
             "Accept": "application/json",
@@ -249,21 +425,31 @@ def _search_by_platform(platform: str, query: str, api_key: str) -> Dict[str, An
         with httpx.Client(timeout=15.0) as client:
             response = client.get(url, params=params, headers=headers)
 
-            # Handle HTTP errors
+            # Handle HTTP errors. Never include request headers or the key.
             if response.status_code == 401:
-                result["error"] = "Invalid or expired API key; check QUICKCOMMERCE_API_KEY in .env"
-                logger.error(f"QuickCommerceAPI 401 error for platform {platform}")
+                result["error"] = "Invalid or expired API key; check QUICKCOMMERCE_API_KEY"
+                result["error_kind"] = "auth"
+                logger.error("QuickCommerceAPI authentication error for platform %s", canonical_platform)
                 return result
             elif response.status_code == 408:
                 result["error"] = "Request timeout; the platform may be temporarily unavailable"
-                logger.warning(f"QuickCommerceAPI timeout for platform {platform}")
+                result["error_kind"] = "timeout"
+                logger.warning("QuickCommerceAPI timeout for platform %s", canonical_platform)
+                return result
+            elif response.status_code == 429:
+                result["error"] = "Provider rate limit reached; try again later"
+                result["error_kind"] = "rate_limit"
+                logger.warning("QuickCommerceAPI rate limit for platform %s", canonical_platform)
                 return result
             elif response.status_code != 200:
                 result["error"] = (
                     f"API returned status {response.status_code}: {response.text[:200]}"
                 )
+                result["error_kind"] = "http"
                 logger.warning(
-                    f"QuickCommerceAPI error for platform {platform}: {response.status_code}"
+                    "QuickCommerceAPI error for platform %s: %s",
+                    canonical_platform,
+                    response.status_code,
                 )
                 return result
 
@@ -272,35 +458,56 @@ def _search_by_platform(platform: str, query: str, api_key: str) -> Dict[str, An
                 data = response.json()
             except (json.JSONDecodeError, ValueError):
                 result["error"] = "Failed to parse API response as JSON"
-                logger.error(f"QuickCommerceAPI JSON parse error for platform {platform}")
+                result["error_kind"] = "parse"
+                logger.error("QuickCommerceAPI JSON parse error for platform %s", canonical_platform)
                 return result
 
             # Extract products from response
             # Expected format varies by platform; handle common structures
-            products = _parse_api_response(data, platform)
+            products = _parse_api_response(data, canonical_platform)
 
             result["status"] = "success"
             result["results"] = products
+            result["error_kind"] = None
 
             logger.info(
-                f"QuickCommerceAPI search success for {platform}: {len(products)} products"
+                "QuickCommerceAPI search success for %s: %s products",
+                canonical_platform,
+                len(products),
             )
 
     except httpx.TimeoutException:
         result["error"] = "Request timeout; the platform may be temporarily unavailable"
-        logger.warning(f"QuickCommerceAPI timeout for platform {platform}")
+        result["error_kind"] = "timeout"
+        logger.warning("QuickCommerceAPI timeout for platform %s", canonical_platform)
     except httpx.NetworkError as e:
         result["error"] = f"Network error: {str(e)[:200]}"
-        logger.warning(f"QuickCommerceAPI network error for platform {platform}: {e}")
+        result["error_kind"] = "network"
+        logger.warning("QuickCommerceAPI network error for platform %s: %s", canonical_platform, type(e).__name__)
     except Exception as e:
         result["error"] = f"Unexpected error: {str(e)[:200]}"
-        logger.error(f"QuickCommerceAPI unexpected error for platform {platform}: {e}")
+        result["error_kind"] = "unexpected"
+        logger.error("QuickCommerceAPI unexpected error for platform %s: %s", canonical_platform, type(e).__name__)
 
     return result
 
 
-def _cache_key(query: str, platforms: List[str]) -> str:
-    return f"{query.strip().lower()}|{','.join(sorted(platforms))}"
+def platform_name_fallback(platform: str) -> str:
+    """Best-effort display name for non-standard platform values."""
+    return str(platform or "").replace("_", " ").strip().title() or "Unknown retailer"
+
+
+def _cache_key(
+    query: str,
+    platforms: List[str],
+    pincode: Optional[str] = None,
+    lat: Optional[str] = None,
+    lon: Optional[str] = None,
+) -> str:
+    return (
+        f"{query.strip().lower()}|{','.join(sorted(platforms))}|"
+        f"{pincode or ''}|{lat or DEFAULT_LAT}|{lon or DEFAULT_LON}"
+    )
 
 
 def _get_cached_live_search(cache_key: str) -> Optional[Dict[str, Any]]:

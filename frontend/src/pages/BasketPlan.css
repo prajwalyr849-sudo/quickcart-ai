@@ -103,10 +103,45 @@
 .state-panel.error { border-color: #edcbc8; background: #fff7f6; color: #9b4b46; }
 .state-panel > span { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: #f2f8f3; color: #15803d; margin-bottom: 12px; }
 
+.cost-breakdown { margin: 26px 0 18px; }
+.cost-breakdown h2 { font-size: 18px; margin: 0 0 10px; color: #171c19; }
+.cost-breakdown p { font-size: 13px; color: #647067; margin: 0 0 14px; }
+.cost-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+.cost-card { border: 1px solid #dde6de; border-radius: 12px; padding: 16px; background: #fff; display: flex; flex-direction: column; gap: 6px; }
+.cost-card .label { font-size: 11px; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; color: #647067; }
+.cost-card strong { font-size: 22px; color: #171c19; }
+.cost-card .note { font-size: 11px; color: #647067; margin-top: 2px; line-height: 1.4; }
+.cost-card.full strong { color: #9b4b46; }
+.cost-card.consume strong { color: #15803d; }
+.cost-card.remaining strong { color: #0f5240; }
+
+.eatout-comparison { margin: 26px 0 10px; border: 1px solid #dde6de; border-radius: 14px; padding: 22px; background: #f2f8f3; }
+.eatout-comparison h2 { font-size: 18px; margin: 0 0 12px; color: #171c19; display: flex; align-items: center; gap: 8px; }
+.eatout-comparison h2::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #15803d; }
+.eatout-input { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+.eatout-input label { font-weight: 800; font-size: 14px; color: #171c19; }
+.price-input-wrap { display: inline-flex; align-items: center; gap: 6px; width: fit-content; }
+.price-input-wrap span { font-size: 20px; font-weight: 800; color: #15803d; }
+.price-input-wrap input { width: 150px; height: 40px; border: 1px solid #dde6de; border-radius: 8px; padding: 0 10px; font-size: 15px; }
+.eatout-hint { font-size: 12px; color: #647067; margin: 0; }
+.eatout-result { margin-bottom: 14px; padding: 12px 14px; border-radius: 10px; font-size: 14px; line-height: 1.5; }
+.eatout-result.cheaper { background: #e5f6ea; color: #14532d; border: 1px solid #d1fae5; }
+.eatout-result.more_expensive { background: #fff7f6; color: #9b4b46; border: 1px solid #f5d6d4; }
+.eatout-result.equal { background: #fffbeb; color: #8a4d0e; border: 1px solid #fde6a7; }
+.eatout-result strong { display: block; margin-bottom: 4px; font-size: 15px; }
+.eatout-explanation { border-top: 1px solid #dde6de; margin-top: 14px; padding-top: 14px; }
+.eatout-explanation h3 { font-size: 13px; margin: 0 0 8px; color: #171c19; text-transform: uppercase; letter-spacing: .08em; font-weight: 900; }
+.eatout-explanation ul { margin: 0; padding-left: 18px; color: #647067; font-size: 13px; line-height: 1.6; }
+.eatout-explanation li { margin-bottom: 6px; }
+
+.line-item .line-detail span { white-space: normal; }
+
 @media (max-width: 760px) {
   .plan-form .form-grid { grid-template-columns: 1fr; }
   .basket-plan-page .page-heading { flex-direction: column; align-items: flex-start; gap: 10px; }
   .line-item { grid-template-columns: 1fr; }
   .line-actions { flex-direction: row; align-items: center; justify-content: space-between; grid-column: 1; }
   .summary-bar { grid-template-columns: 1fr 1fr; }
+  .price-input-wrap input { width: 120px; }
+  .eatout-comparison { padding: 16px; }
 }

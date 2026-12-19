@@ -584,8 +584,12 @@ def test_existing_products_endpoint_still_works():
     resp = client.get("/api/v1/products/")
     assert resp.status_code == 200
     data = resp.json()
-    assert data["total"] == 71
-    assert len(data["products"]) == 71
+    # 71 original grocery products + 8 new travel products (sun care,
+    # insect protection, travel accessories).
+    assert data["total"] == 79
+    assert len(data["products"]) == 79
+    categories = {p["category"] for p in data["products"]}
+    assert {"sun_care", "insect_protection", "travel_accessories"} <= categories
 
 
 def test_health_endpoint_still_works():
