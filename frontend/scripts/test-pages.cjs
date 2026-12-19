@@ -71,7 +71,9 @@ const BASE = "http://127.0.0.1:5173";
     (await p.locator(".basket-empty").count() > 0) ? null : "empty state missing");
 
   await check("About", "/about", async (p) =>
-    (await p.locator(".about-intro").count() > 0) ? null : "hero missing");
+    (await p.locator(".about-hero").count() > 0) &&
+    (await p.locator(".about-hero__title").first().innerText()).length > 0
+      ? null : "hero missing");
 
   console.log("\n--- Console/page errors ---");
   if (errors.length === 0) console.log("NONE");

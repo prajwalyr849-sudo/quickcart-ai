@@ -19,5 +19,5 @@
       ]
     }
   },
-  "include": ["src/**/*", "vit.config.ts"]
+  "include": ["src/**/*", "vite.config.ts"]
 }

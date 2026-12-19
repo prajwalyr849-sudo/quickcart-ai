@@ -3,10 +3,22 @@ import { Link } from "react-router-dom"
 import { ArrowRight, ClipboardList, LoaderCircle, Plus, PackageSearch } from "lucide-react"
 import "./ShoppingList.css"
 import { useBasketStore } from "../store/basketStore"
-import { searchProductsBackend } from "../lib/api"
+import { unifiedProductSearch } from "../lib/api"
 import type { Product } from "../lib/types"
 import { Section, SectionHeader, Button, Card, Badge, EmptyState, DemoBanner } from "../components/ui"
 import { categoryImageFor, heroGrocery } from "../lib/categoryImages"
+
+function productImageSrc(product: Product): string {
+  const url = (product.imageUrl || "").trim()
+  if (
+    url &&
+    !url.includes("quickcommerce.example.com") &&
+    (url.startsWith("http://") || url.startsWith("https://") || url.startsWith("data:"))
+  ) {
+    return url
+  }
+  return categoryImageFor(product.category) || heroGrocery
+}
 
 export default function ShoppingList() {
   const [text, setText] = useState("")
@@ -30,7 +42,7 @@ export default function ShoppingList() {
     try {
       const nextMatches: Record<string, Product[]> = {}
       for (const item of parsed) {
-        const result = await searchProductsBackend(item)
+        const result = await unifiedProductSearch(item, "sample")
         nextMatches[item] = result.products
       }
       setMatches(nextMatches)
@@ -42,7 +54,7 @@ export default function ShoppingList() {
   }
 
   const productImage = (product: Product) => {
-    const src = product.imageUrl || categoryImageFor(product.category)
+    const src = productImageSrc(product)
     return (
       <img
         src={src}

@@ -1,9 +1,30 @@
 """FastAPI application entry point for QuickCart AI."""
 import logging
+import os
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 logger = logging.getLogger(__name__)
+
+
+def _resolve_cors_settings() -> tuple[list[str], bool]:
+    """Resolve allowed CORS origins from the ``CORS_ORIGINS`` env var.
+
+    ``CORS_ORIGINS`` accepts a comma-separated list of origins (for example
+    ``https://quickcart.vercel.app,https://preview.example.vercel.app``).
+    When unset or empty it defaults to ``*`` for local development. A wildcard
+    is never combined with ``allow_credentials`` because browsers reject that
+    combination and it would reflect arbitrary origins.
+    """
+    raw = os.environ.get("CORS_ORIGINS", "").strip()
+    if not raw:
+        return ["*"], False
+
+    origins = [origin.strip().rstrip("/") for origin in raw.split(",") if origin.strip()]
+    if not origins or "*" in origins:
+        return ["*"], False
+    return origins, True
 
 # Basket optimization request schema (shared Pydantic model). Imported at
 # module level so FastAPI can resolve it as the endpoint annotation.
@@ -232,11 +253,14 @@ def create_app() -> FastAPI:
         description="AI-powered grocery shopping and basket optimization backend",
     )
 
-    # CORS middleware - configure for development
+    # CORS middleware - allow origins configured via CORS_ORIGINS.
+    # Defaults to "*" (credentials disabled) for local development; set
+    # CORS_ORIGINS to the deployed frontend origin(s) in production.
+    cors_origins, cors_credentials = _resolve_cors_settings()
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
-        allow_credentials=True,
+        allow_origins=cors_origins,
+        allow_credentials=cors_credentials,
         allow_methods=["*"],
         allow_headers=["*"],
     )
@@ -605,17 +629,20 @@ def create_app() -> FastAPI:
     @app.post(
         "/api/v1/search-products",
         tags=["quickcommerce"],
-        summary="Search products via QuickCommerceAPI or sample catalogue",
+        summary="Search live products via QuickCommerceAPI (explicit error when unavailable)",
     )
     async def search_products_endpoint(request: dict):
-        """Search for products using QuickCommerceAPI or sample catalogue."""
-        from app.integrations.quickcommerce import search_products, load_api_key
+        """Search for products using QuickCommerceAPI.
+
+        This endpoint never fabricates fallback products: when the API key is
+        missing or the provider fails, it returns HTTP 200 with ``live=False``,
+        an empty ``products`` list and an ``error`` message. Use
+        ``/api/v1/products/search`` with ``mode="sample"`` for sample catalogue
+        results.
+        """
+        from app.integrations.quickcommerce import search_products
 
         query = request.get("query", "")
-
-        from app.integrations.quickcommerce import load_api_key
-
-        key = load_api_key()
         results = search_products(query=query)
 
         # Transform results for frontend consumption

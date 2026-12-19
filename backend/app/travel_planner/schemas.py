@@ -105,7 +105,6 @@ class TripSummary(BaseModel):
     meals_provided: bool
     transport_mode: str
     food_arrangement: str
-    total_meals: int
 
 
 class BudgetInfo(BaseModel):

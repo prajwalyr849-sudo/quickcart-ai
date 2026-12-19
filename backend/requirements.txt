@@ -1,11 +1,15 @@
-
-fastapi
-uvicorn[standard]
-pydantic
-sqlalchemy
-pytest
-httpx
-mcp>=1.28,<2
-numpy>=2.0
-sentence-transformers>=2.0
-faiss-cpu>=1.7
+# QuickCart AI backend dependencies.
+# Versions match the stack validated locally with Python 3.13.7 (all direct
+# dependencies require Python >= 3.12 via numpy/scikit-learn and FastAPI).
+fastapi==0.168.1
+uvicorn[standard]==0.57.0
+pydantic==2.14.4
+sqlalchemy==2.1.10
+pytest==9.2.0
+httpx==0.29.0
+mcp==2.3.0
+numpy==2.5.5
+scikit-learn==1.10.0
+sentence-transformers==6.3.0
+torch==2.15.0
+faiss-cpu==1.16.1

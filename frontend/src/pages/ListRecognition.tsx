@@ -5,7 +5,7 @@ import { ArrowRight, ClipboardList, Search, ShoppingBasket, Sparkles, LoaderCirc
 import "./ShoppingList.css"
 import { Section, SectionHeader, Button, Card, CardBody, CardImage, Badge, EmptyState } from "../components/ui"
 import listRecognition from "../assets/list-recognition.png"
-import { searchProductsBackend } from "../lib/api"
+import { unifiedProductSearch } from "../lib/api"
 import type { Product } from "../lib/types"
 import { useBasketStore } from "../store/basketStore"
 
@@ -31,7 +31,7 @@ export default function ListRecognition() {
     try {
       const nextMatches: Record<string, Product[]> = {}
       for (const item of parsedItems) {
-        const result = await searchProductsBackend(item)
+        const result = await unifiedProductSearch(item, "sample")
         nextMatches[item] = result.products
       }
       setMatches(nextMatches)

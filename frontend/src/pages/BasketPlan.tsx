@@ -125,7 +125,7 @@ export default function BasketPlan() {
       const request: BasketPlanRequest = buildBasketRequest(selections, enableSubstitutions, recipes);
       const response = await planBasket(request);
       const plannedBasket = basketResponseToPlanned(response);
-      setPlanned(plannedBasket);
+      setPlanned(makePlannedBasketControls(plannedBasket));
       setVersion((v) => v + 1);
     } catch (err) {
       setError(

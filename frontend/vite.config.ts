@@ -7,7 +7,8 @@ const API_PROXY_TARGET = 'http://127.0.0.1:8000'
 
 export default defineConfig({
   plugins: [react()],
-  base: './',
+  // Default base ('/') so nested SPA routes resolve hashed assets correctly.
+  base: '/',
   server: {
     proxy: {
       '/api/v1': {

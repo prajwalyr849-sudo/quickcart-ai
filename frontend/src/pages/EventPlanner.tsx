@@ -221,6 +221,19 @@ function checkboxField(
   )
 }
 
+function usableProductImageUrl(url: string | undefined): string {
+  const trimmed = (url || "").trim()
+  if (!trimmed || trimmed.includes("quickcommerce.example.com")) return ""
+  if (
+    trimmed.startsWith("http://") ||
+    trimmed.startsWith("https://") ||
+    trimmed.startsWith("data:")
+  ) {
+    return trimmed
+  }
+  return ""
+}
+
 export default function EventPlanner() {
   const [inputs, setInputs] = useState<EventPlanInputs>({ ...DEFAULT_INPUTS })
   const [plan, setPlan] = useState<EventPlanResponse | null>(null)
@@ -876,6 +889,7 @@ export default function EventPlanner() {
                             const editing = editingId === item.id
                             const packs = packsFor(item)
                             const lineTotal = lineTotalFor(item)
+                            const imageSrc = usableProductImageUrl(item.image_url)
                             return (
                               <Card
                                 key={item.id}
@@ -883,9 +897,9 @@ export default function EventPlanner() {
                                 className="te-item-card ep-editable"
                               >
                                 <div className="te-item-image">
-                                  {item.image_url ? (
+                                  {imageSrc ? (
                                     <img
-                                      src={item.image_url}
+                                      src={imageSrc}
                                       alt={item.name}
                                       loading="lazy"
                                       className="te-item-image-img"
